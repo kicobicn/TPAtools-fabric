@@ -7,12 +7,14 @@ import com.kicobicn.TPATools.chat.ModChatMenus;
 import com.kicobicn.TPATools.config.ModConfigs;
 import com.kicobicn.TPATools.database.DatabaseManager;
 import com.kicobicn.TPATools.util.ModUtils;
+import com.kicobicn.TPATools.util.SuggestionHelper;
 import com.kicobicn.TPATools.util.TeleportDelayManager;
+import net.minecraft.commands.CommandPermissionLevels;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandBuildContext;
@@ -139,7 +141,7 @@ public class WarpHandler {
     }
     
     // Tab补全：warp 点名称
-    private static final SuggestionProvider<CommandSourceStack> WARP_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> WARP_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         String remaining = builder.getRemaining().toLowerCase();
         for (String warpName : warpPoints.keySet()) {
             if (warpName.toLowerCase().startsWith(remaining)) {
@@ -147,25 +149,25 @@ public class WarpHandler {
             }
         }
         return builder.buildFuture();
-    };
+    });
 
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
 
         dispatcher.register(
                 Commands.literal("warp")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "warp"))
+                        .requires(ModConfigs.permissionPredicate("warp"))
                         .executes(context ->{
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             ModChatMenus.showWarpMenu(player);
                             return 1;
                         })
                         .then(Commands.literal("set")
-                                .requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                                .then(Commands.argument("name", StringArgument.string())
                                         .executes(context -> {
                                             try {
                                                 ServerPlayer player = context.getSource().getPlayerOrException();
-                                                String name = StringArgumentType.getString(context, "name");
+                                                String name = StringArgument.getString(context, "name");
                                                 return setWarp(player, name);
                                             } catch (CommandSyntaxException e) {
                                                 ModConfigs.DebugLog.error("Failed to parse /warp set: {}", e.getMessage());
@@ -178,12 +180,12 @@ public class WarpHandler {
                                             }
                                         })))
                         .then(Commands.literal("tp")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(WARP_SUGGESTIONS)
                                         .executes(context -> {
                                             try {
                                                 ServerPlayer player = context.getSource().getPlayerOrException();
-                                                String name = StringArgumentType.getString(context, "name");
+                                                String name = StringArgument.getString(context, "name");
                                                 if (!validateWarpExists(player, name)) {
                                                     return 0;
                                                 }
@@ -207,21 +209,21 @@ public class WarpHandler {
                                     return 1;
                                 })
                                 .then(Commands.literal("page")
-                                        .then(Commands.argument("page", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("page", IntegerArgument.integer(0))
                                                 .executes(context -> {
                                                     ServerPlayer player = context.getSource().getPlayerOrException();
-                                                    int page = IntegerArgumentType.getInteger(context, "page");
+                                                    int page = IntegerArgument.getInteger(context, "page");
                                                     ModChatMenus.showWarpList(player, page);
                                                     return 1;
                                                 }))))
                         .then(Commands.literal("remove")
-                                .requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(WARP_SUGGESTIONS)
                                         .executes(context -> {
                                             try {
                                                 ServerPlayer player = context.getSource().getPlayerOrException();
-                                                String name = StringArgumentType.getString(context, "name");
+                                                String name = StringArgument.getString(context, "name");
                                                 return removeWarp(player, name);
                                             } catch (CommandSyntaxException e) {
                                                 ModConfigs.DebugLog.error("Failed to parse /warp remove: {}", e.getMessage());

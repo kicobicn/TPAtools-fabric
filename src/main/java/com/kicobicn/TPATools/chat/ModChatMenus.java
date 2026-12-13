@@ -5,7 +5,7 @@ import com.kicobicn.TPATools.Commands.WarpHandler;
 import com.kicobicn.TPATools.config.ModConfigs;
 import com.kicobicn.TPATools.util.ModUtils;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.network.chat.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -534,7 +534,7 @@ public class ModChatMenus {
 
             // 按钮
 
-            if (Commands.LEVEL_GAMEMASTERS.check(player.permissions())) {
+            if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())) {
                 menu.append(createI18nButton("menu.tpatools.config.button.configmenu",
                                 "menu.tpatools.config.hover.configmenu",
                                 "/tpatools configs",
@@ -1724,7 +1724,7 @@ public class ModChatMenus {
                         ChatFormatting.GREEN,
                         true))
                 .append(Component.literal(" "));
-        if (Commands.LEVEL_GAMEMASTERS.check(player.permissions())) {
+        if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())) {
             menu.append(Component.literal(" "))
                     .append(createI18nButton("menu.tpatools.warp.button.setwarp",
                             "menu.tpatools.warp.hover.setwarp",
@@ -1788,7 +1788,7 @@ public class ModChatMenus {
                             true))
                     .append(Component.literal(" "));
 
-            if (Commands.LEVEL_GAMEMASTERS.check(player.permissions())) { // OP权限
+            if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())) { // OP权限
                 buttons.append(createI18nButton("menu.tpatools.warp.button.remove",
                                 "menu.tpatools.warp.hover.remove",
                                 "/warp remove " + warpName,

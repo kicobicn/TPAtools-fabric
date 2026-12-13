@@ -1,4 +1,4 @@
-version:5023
+version:5136
 ao:true
 biomeBlendRadius:0
 chunkSectionFadeInTime:0.75
@@ -14,6 +14,7 @@ darknessEffectScale:1.0
 glintSpeed:0.5
 glintStrength:0.75
 preferredGraphicsBackend:"default"
+preferDXGIPresent:false
 graphicsPreset:"custom"
 prioritizeChunkUpdates:0
 fullscreen:false
@@ -25,6 +26,7 @@ debugGuiScale:0
 maxAnisotropyBit:2
 textureFiltering:0
 maxFps:260
+improvedFog:true
 improvedTransparency:false
 inactivityFpsLimit:"afk"
 mipmapLevels:0
@@ -76,7 +78,7 @@ chatLineSpacing:0.0
 textBackgroundOpacity:0.5
 backgroundForChatOnly:true
 hideServerAddress:false
-advancedItemTooltips:false
+advancedItemTooltips:true
 pauseOnLostFocus:true
 overrideWidth:0
 overrideHeight:0
@@ -128,7 +130,7 @@ key_key.playerlist:key.keyboard.tab
 key_key.pickItem:key.mouse.middle
 key_key.command:key.keyboard.slash
 key_key.friends:key.keyboard.o
-key_key.socialInteractions:key.keyboard.p
+key_key.otherPlayers:key.keyboard.p
 key_key.toggleGui:key.keyboard.f1
 key_key.toggleSpectatorShaderEffects:key.keyboard.f4
 key_key.screenshot:key.keyboard.f2
@@ -138,6 +140,7 @@ key_key.fullscreen:key.keyboard.f11
 key_key.spectatorOutlines:key.keyboard.unknown
 key_key.spectatorHotbar:key.mouse.middle
 key_key.swapOffhand:key.keyboard.c
+key_key.repeatRecipeOrTrade:key.keyboard.r
 key_key.saveToolbarActivator:key.keyboard.keypad.add
 key_key.loadToolbarActivator:key.keyboard.keypad.subtract
 key_key.advancements:key.keyboard.l

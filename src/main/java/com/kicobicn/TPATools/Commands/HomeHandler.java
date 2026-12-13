@@ -7,13 +7,13 @@ import com.kicobicn.TPATools.chat.ModChatMenus;
 import com.kicobicn.TPATools.config.ModConfigs;
 import com.kicobicn.TPATools.database.DatabaseManager;
 import com.kicobicn.TPATools.util.ModUtils;
+import com.kicobicn.TPATools.util.SuggestionHelper;
 import com.kicobicn.TPATools.util.TeleportDelayManager;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
@@ -274,8 +274,7 @@ public class HomeHandler {
     }
 
     // Tab补全：玩家自己的家
-    private static final SuggestionProvider<CommandSourceStack> OWN_HOME_SUGGESTIONS = (context, builder) -> {
-        ServerPlayer player = context.getSource().getPlayerOrException();
+    private static final SuggestionProvider<CommandSourceStack> OWN_HOME_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         String remaining = builder.getRemaining().toLowerCase();
         Map<String, Home> homes = playerHomes.get(player.getUUID());
         if (homes != null) {
@@ -286,11 +285,10 @@ public class HomeHandler {
             }
         }
         return builder.buildFuture();
-    };
+    });
     // Tab补全：公开的家
-    private static final SuggestionProvider<CommandSourceStack> PUBLIC_HOME_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> PUBLIC_HOME_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         try {
-            ServerPlayer player = context.getSource().getPlayerOrException();
             String remaining = builder.getRemaining().toLowerCase();
             Map<String, PublicHomeInfo> ownerPublicHomes = publicHomesByOwner.get(player.getUUID().toString());
 
@@ -302,15 +300,14 @@ public class HomeHandler {
                 }
             }
             return builder.buildFuture();
-        } catch (CommandSyntaxException e) {
+        } catch (RuntimeException e) {
             return builder.buildFuture();
         }
-    };
+    });
 
     // Tab补全：非公开的家
-    private static final SuggestionProvider<CommandSourceStack> NON_PUBLIC_HOME_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> NON_PUBLIC_HOME_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         try {
-            ServerPlayer player = context.getSource().getPlayerOrException();
             String remaining = builder.getRemaining().toLowerCase();
             Map<String, Home> homes = playerHomes.get(player.getUUID());
             Map<String, PublicHomeInfo> ownerPublicHomes = publicHomesByOwner.get(player.getUUID().toString());
@@ -325,15 +322,14 @@ public class HomeHandler {
                 }
             }
             return builder.buildFuture();
-        } catch (CommandSyntaxException e) {
+        } catch (RuntimeException e) {
             return builder.buildFuture();
         }
-    };
+    });
 
     // Tab补全：可访问的家（自己的）
-    private static final SuggestionProvider<CommandSourceStack> ACCESSIBLE_HOME_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> ACCESSIBLE_HOME_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         try {
-            ServerPlayer player = context.getSource().getPlayerOrException();
             String remaining = builder.getRemaining().toLowerCase();
             Map<String, Home> homes = playerHomes.get(player.getUUID());
             if (homes != null) {
@@ -344,17 +340,16 @@ public class HomeHandler {
                 }
             }
             return builder.buildFuture();
-        } catch (CommandSyntaxException e) {
+        } catch (RuntimeException e) {
             ModConfigs.DebugLog.error("Failed to provide suggestions for /home tp: {}", e.getMessage());
             return builder.buildFuture();
         }
-    };
+    });
 
 
     // Tab补全：/home otherhome 的 playername:homename
-    private static final SuggestionProvider<CommandSourceStack> OTHER_HOME_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> OTHER_HOME_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         try {
-            ServerPlayer player = context.getSource().getPlayerOrException();
 
             // 处理公开家园
             for (Map.Entry<String, Map<String, PublicHomeInfo>> ownerEntry : publicHomesByOwner.entrySet()) {
@@ -362,7 +357,7 @@ public class HomeHandler {
                 Map<String, PublicHomeInfo> ownerHomes = ownerEntry.getValue();
 
                 UUID ownerUUID = UUID.fromString(ownerUUIDStr);
-                String ownerName = player.level().getServer().services().nameToIdCache().get(ownerUUID)
+                String ownerName = server.services().nameToIdCache().get(ownerUUID)
                         .map(NameAndId::name).orElse("Unknown");
 
                 for (String homeName : ownerHomes.keySet()) {
@@ -374,7 +369,7 @@ public class HomeHandler {
             for (Map.Entry<UUID, Map<String, Home>> entry : playerHomes.entrySet()) {
                 UUID ownerUUID = entry.getKey();
                 if (!ownerUUID.equals(player.getUUID())) {
-                    String ownerName = player.level().getServer().services().nameToIdCache().get(ownerUUID)
+                    String ownerName = server.services().nameToIdCache().get(ownerUUID)
                             .map(NameAndId::name).orElse("Unknown");
                     for (Map.Entry<String, Home> homeEntry : entry.getValue().entrySet()) {
                         if (homeEntry.getValue().sharedPlayers.contains(player.getUUID())) {
@@ -384,15 +379,15 @@ public class HomeHandler {
                 }
             }
             return builder.buildFuture();
-        } catch (CommandSyntaxException e) {
+        } catch (RuntimeException e) {
             ModConfigs.DebugLog.error("Failed to provide suggestions for /home otherhome: {}", e.getMessage());
             return builder.buildFuture();
         }
-    };
+    });
 
 
     // Tab补全：/home sharelist 的 in/out 参数
-    private static final SuggestionProvider<CommandSourceStack> SHARELIST_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> SHARELIST_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         String remaining = builder.getRemaining().toLowerCase();
         if ("in".startsWith(remaining)) {
             builder.suggest("in");
@@ -401,13 +396,11 @@ public class HomeHandler {
             builder.suggest("out");
         }
         return builder.buildFuture();
-    };
+    });
 
     // Tab 补全：/home unshare 的玩家名（支持离线玩家）
-    private static final SuggestionProvider<CommandSourceStack> PLAYER_NAME_SUGGESTIONS = (context, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> PLAYER_NAME_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
         try {
-            ServerPlayer player = context.getSource().getPlayerOrException();
-            MinecraftServer server = player.level().getServer();
             if (server != null) {
                 // 从 playerHomes 获取所有 UUID，转换为玩家名
                 for (UUID uuid : playerHomes.keySet()) {
@@ -417,29 +410,29 @@ public class HomeHandler {
                 }
             }
             return builder.buildFuture();
-        } catch (CommandSyntaxException e) {
+        } catch (RuntimeException e) {
             ModConfigs.DebugLog.error("Failed to provide player name suggestions: {}", e.getMessage());
             return builder.buildFuture();
         }
-    };
+    });
 
 
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
 
         dispatcher.register(
                 Commands.literal("home")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "home"))
+                        .requires(ModConfigs.permissionPredicate("home"))
                         .executes(context ->{
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             ModChatMenus.HomeMenus.showHomeMenu(player);
                             return 1;
                         })
                         .then(Commands.literal("tp")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(ACCESSIBLE_HOME_SUGGESTIONS)
                                         .executes(context -> {
                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                            String homeName = StringArgumentType.getString(context, "name");
+                                            String homeName = StringArgument.getString(context, "name");
 
                                             if (!validateHomeAccessible(player, homeName)) {
                                                 return 0;
@@ -449,8 +442,8 @@ public class HomeHandler {
                                             return 1;
                                         })))
                         .then(Commands.literal("set")
-                                .then(Commands.argument("name", StringArgumentType.string())
-                                        .executes(context -> setHome(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                                .then(Commands.argument("name", StringArgument.string())
+                                        .executes(context -> setHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
                         .then(Commands.literal("list")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
@@ -458,49 +451,49 @@ public class HomeHandler {
                                     return 1;
                                 })
                                 .then(Commands.literal("page")
-                                        .then(Commands.argument("page", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("page", IntegerArgument.integer(0))
                                                 .executes(context -> {
                                                     ServerPlayer player = context.getSource().getPlayerOrException();
-                                                    int page = IntegerArgumentType.getInteger(context, "page");
+                                                    int page = IntegerArgument.getInteger(context, "page");
                                                     ModChatMenus.HomeMenus.showOwnHomesList(player, page);
                                                     return 1;
                                                 }))))
                         .then(Commands.literal("remove")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(OWN_HOME_SUGGESTIONS)
-                                        .executes(context -> removeHome(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                                        .executes(context -> removeHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
                         .then(Commands.literal("rename")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(OWN_HOME_SUGGESTIONS)
-                                        .then(Commands.argument("newName", StringArgumentType.string())
+                                        .then(Commands.argument("newName", StringArgument.string())
                                                 .executes(context -> renameHome(
                                                         context.getSource().getPlayerOrException(),
-                                                        StringArgumentType.getString(context, "name"),
-                                                        StringArgumentType.getString(context, "newName")
+                                                        StringArgument.getString(context, "name"),
+                                                        StringArgument.getString(context, "newName")
                                                 )))))
                         .then(Commands.literal("share")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(OWN_HOME_SUGGESTIONS)
                                         .then(Commands.argument("player", EntityArgument.player())
                                                 .executes(context -> shareHome(
                                                         context.getSource().getPlayerOrException(),
-                                                        StringArgumentType.getString(context, "name"),
+                                                        StringArgument.getString(context, "name"),
                                                         EntityArgument.getPlayer(context, "player")
                                                 )))))
                         .then(Commands.literal("public")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(NON_PUBLIC_HOME_SUGGESTIONS)
-                                        .executes(context -> setPublicHome(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                                        .executes(context -> setPublicHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
                         .then(Commands.literal("private")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(PUBLIC_HOME_SUGGESTIONS)
-                                        .executes(context -> setPrivateHome(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                                        .executes(context -> setPrivateHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
                         .then(Commands.literal("otherhome")
-                                .then(Commands.argument("home", StringArgumentType.greedyString())
+                                .then(Commands.argument("home", StringArgument.greedyString())
                                         .suggests(OTHER_HOME_SUGGESTIONS)
                                         .executes(context -> {
                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                            String homeArg = StringArgumentType.getString(context, "home");
+                                            String homeArg = StringArgument.getString(context, "home");
 
                                             if (!validateOtherHomeExists(player, homeArg)) {
                                                 return 0;
@@ -516,19 +509,19 @@ public class HomeHandler {
                                     return 1;
                                 })
                                 .then(Commands.literal("page")
-                                        .then(Commands.argument("page", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("page", IntegerArgument.integer(0))
                                                 .executes(context -> {
                                                     ServerPlayer player = context.getSource().getPlayerOrException();
-                                                    int page = IntegerArgumentType.getInteger(context, "page");
+                                                    int page = IntegerArgument.getInteger(context, "page");
                                                     ModChatMenus.HomeMenus.showPublicHomesList(player, page);
                                                     return 1;
                                                 }))))
                         .then(Commands.literal("sharelist")
-                                .then(Commands.argument("type", StringArgumentType.string())
+                                .then(Commands.argument("type", StringArgument.string())
                                         .suggests(SHARELIST_SUGGESTIONS)
                                         .executes(context -> {  // /home sharelist <type> 指令
                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                            String type = StringArgumentType.getString(context, "type");
+                                            String type = StringArgument.getString(context, "type");
                                             if ("out".equals(type)) {
                                                 ModChatMenus.HomeMenus.showSharedOutList(player, 0);  // 显示分享出去的家，第0页
                                             } else if ("in".equals(type)) {
@@ -537,11 +530,11 @@ public class HomeHandler {
                                             return 1;
                                         })
                                         .then(Commands.literal("page")
-                                                .then(Commands.argument("page", IntegerArgumentType.integer(0))
+                                                .then(Commands.argument("page", IntegerArgument.integer(0))
                                                         .executes(context -> {
                                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                                            String type = StringArgumentType.getString(context, "type");
-                                                            int page = IntegerArgumentType.getInteger(context, "page");
+                                                            String type = StringArgument.getString(context, "type");
+                                                            int page = IntegerArgument.getInteger(context, "page");
                                                             if ("out".equals(type)) {
                                                                 ModChatMenus.HomeMenus.showSharedOutList(player, page);
                                                             } else if ("in".equals(type)) {
@@ -550,29 +543,29 @@ public class HomeHandler {
                                                             return 1;
                                                         })))))
                         .then(Commands.literal("unshare")
-                                .then(Commands.argument("name", StringArgumentType.string())
+                                .then(Commands.argument("name", StringArgument.string())
                                         .suggests(OWN_HOME_SUGGESTIONS)
                                         .executes(context -> unshareHome(
                                                 context.getSource().getPlayerOrException(),
-                                                StringArgumentType.getString(context, "name"),
+                                                StringArgument.getString(context, "name"),
                                                 null
                                         ))
-                                        .then(Commands.argument("player", StringArgumentType.string())
+                                        .then(Commands.argument("player", StringArgument.string())
                                                 .suggests(PLAYER_NAME_SUGGESTIONS)
                                                 .executes(context -> unshareHome(
                                                         context.getSource().getPlayerOrException(),
-                                                        StringArgumentType.getString(context, "name"),
-                                                        StringArgumentType.getString(context, "player")
+                                                        StringArgument.getString(context, "name"),
+                                                        StringArgument.getString(context, "player")
                                                 )))))
                         .then(Commands.literal("invite")
                                 .then(Commands.literal("invite")
-                                        .then(Commands.argument("homename", StringArgumentType.string())
+                                        .then(Commands.argument("homename", StringArgument.string())
                                                 .suggests(OWN_HOME_SUGGESTIONS)
                                                 .then(Commands.argument("playername", EntityArgument.player())
                                                         .executes(context -> {
                                                             ServerPlayer sender = context.getSource().getPlayerOrException();
                                                             ServerPlayer target = EntityArgument.getPlayer(context, "playername");
-                                                            String homeName = StringArgumentType.getString(context, "homename");
+                                                            String homeName = StringArgument.getString(context, "homename");
                                                             return sendInvite(context.getSource(), sender, target, homeName);
                                                         }))))
                                 .then(Commands.literal("cancel")

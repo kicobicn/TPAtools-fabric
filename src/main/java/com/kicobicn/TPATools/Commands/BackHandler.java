@@ -146,7 +146,7 @@ public class BackHandler {
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
         dispatcher.register(
                 Commands.literal("back")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "back"))
+                        .requires(ModConfigs.permissionPredicate("back"))
                         .executes(context -> {
                             try {
                                 ServerPlayer player = context.getSource().getPlayerOrException();

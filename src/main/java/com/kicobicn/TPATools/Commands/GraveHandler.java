@@ -124,7 +124,7 @@ public class GraveHandler {
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
         dispatcher.register(
                 Commands.literal("grave")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "grave"))
+                        .requires(ModConfigs.permissionPredicate("grave"))
                         .executes(context -> {
                             try {
                                 ServerPlayer player = context.getSource().getPlayerOrException();

@@ -257,7 +257,7 @@ public class TPAHandler {
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
         dispatcher.register(
                 Commands.literal("tpa")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
                                     try {
@@ -278,7 +278,7 @@ public class TPAHandler {
 
         dispatcher.register(
                 Commands.literal("tpahere")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
                                     try {
@@ -299,7 +299,7 @@ public class TPAHandler {
 
         dispatcher.register(
                 Commands.literal("tpaccept")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .executes(context -> acceptTPARequest(context.getSource().getPlayerOrException(), null))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
@@ -316,7 +316,7 @@ public class TPAHandler {
 
         dispatcher.register(
                 Commands.literal("tpadeny")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .executes(context -> denyTPARequest(context.getSource().getPlayerOrException(), null))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
@@ -333,7 +333,7 @@ public class TPAHandler {
 
         dispatcher.register(
                 Commands.literal("tpacancel")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .executes(context -> cancelTPARequest(context.getSource().getPlayerOrException(), null))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
@@ -350,13 +350,13 @@ public class TPAHandler {
 
         dispatcher.register(
                 Commands.literal("tpatoggle")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .executes(context -> toggleTPA(context.getSource().getPlayerOrException()))
         );
 
         dispatcher.register(
                 Commands.literal("tpalock")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
                                     try {
@@ -372,7 +372,7 @@ public class TPAHandler {
 
         dispatcher.register(
                 Commands.literal("tpaunlock")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "tpa"))
+                        .requires(ModConfigs.permissionPredicate("tpa"))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
                                     try {

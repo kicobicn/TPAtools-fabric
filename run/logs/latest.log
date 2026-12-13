@@ -1,206 +1,416 @@
-[17:52:50] [main/WARN] (FabricLoader/Knot) Class path entries reference missing files: D:\kic\Idea\mcmod\TPAtools-fabric\build\classes\java\client, D:\kic\Idea\mcmod\TPAtools-fabric\build\resources\client - the game may not load properly!
-[17:52:50] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.3 with Fabric Loader 0.19.5
-[17:52:50] [main/INFO] (FabricLoader/Mappings) Mappings not present!
-[17:52:50] [main/INFO] (FabricLoader) Loading 52 mods:
-	- fabric-advancement-api-v1 1.0.0+38c7a2d55d
-	- fabric-api 0.162.0+26.3
-	- fabric-api-base 2.0.6+fcdff87f5d
-	- fabric-api-lookup-api-v1 2.0.24+3434d6d95d
-	- fabric-biome-api-v1 20.1.0+c6aa69a85d
-	- fabric-block-api-v1 3.1.0+0ae6f9115d
-	- fabric-block-getter-api-v2 2.0.9+3434d6d95d
-	- fabric-client-gametest-api-v1 6.0.8+4be74c3f5d
-	- fabric-command-api-v2 3.1.2+fcdff87f5d
-	- fabric-content-registries-v0 15.0.4+74ed1ea55d
-	- fabric-convention-tags-v2 4.10.3+6b5b47fd5d
-	- fabric-crash-report-info-v1 1.0.7+fcdff87f5d
-	- fabric-creative-tab-api-v1 5.0.21+fcdff87f5d
-	- fabric-data-attachment-api-v1 2.2.31+b9b88df45d
-	- fabric-data-generation-api-v1 27.3.0+5be2453c5d
-	- fabric-debug-api-v1 1.0.4+3434d6d95d
-	- fabric-dimensions-v1 5.1.19+47f74c985d
-	- fabric-entity-events-v1 6.0.4+3434d6d95d
-	- fabric-events-interaction-v0 5.3.7+b9b88df45d
-	- fabric-game-rule-api-v1 4.0.10+3434d6d95d
-	- fabric-gametest-api-v1 4.0.33+3434d6d95d
-	- fabric-item-api-v1 14.7.0+cf6bc2db5d
-	- fabric-key-mapping-api-v1 2.0.8+3434d6d95d
-	- fabric-lifecycle-events-v1 4.1.9+ffef5f675d
-	- fabric-loot-api-v3 4.0.8+4068fd645d
-	- fabric-menu-api-v1 2.0.28+ed66f0a35d
-	- fabric-message-api-v1 7.0.10+3434d6d95d
-	- fabric-model-loading-api-v1 8.0.35+fcdff87f5d
-	- fabric-networking-api-v1 6.3.9+b9b88df45d
-	- fabric-object-builder-api-v1 24.1.10+3434d6d95d
-	- fabric-particles-v1 5.0.25+3434d6d95d
-	- fabric-permission-api-v1 1.0.8+fcdff87f5d
-	- fabric-recipe-api-v1 10.0.9+b9b88df45d
-	- fabric-registry-sync-v0 8.0.2+1ca9f6365d
-	- fabric-renderer-api-v1 17.0.15+79385d0b5d
-	- fabric-renderer-indigo 9.1.23+b9d63e335d
-	- fabric-rendering-fluids-v1 6.0.6+3434d6d95d
-	- fabric-rendering-v1 27.0.14+901a437c5d
-	- fabric-resource-conditions-api-v1 6.2.0+0d124ae85d
-	- fabric-resource-loader-v0 3.3.26+4fc5413f5d
-	- fabric-resource-loader-v1 3.0.4+fcdff87f5d
-	- fabric-screen-api-v1 5.2.4+48607d035d
-	- fabric-serialization-api-v1 2.0.7+74ed1ea55d
-	- fabric-sound-api-v1 2.0.7+3434d6d95d
-	- fabric-tag-api-v1 2.1.10+fcdff87f5d
-	- fabric-transfer-api-v1 8.0.25+fcdff87f5d
-	- fabric-transitive-access-wideners-v1 8.1.16+52268a0e5d
-	- fabricloader 0.19.5
+[12:51:03] [main/WARN] (FabricLoader/Knot) Class path entries reference missing files: D:\kic\Idea\mcmod\TPAtools-fabric\build\classes\java\client, D:\kic\Idea\mcmod\TPAtools-fabric\build\resources\client - the game may not load properly!
+[12:51:03] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.4 with Fabric Loader 0.20.1
+[12:51:03] [main/INFO] (FabricLoader/Mappings) Mappings not present!
+[12:51:03] [main/INFO] (FabricLoader) Loading 53 mods:
+	- fabric-advancement-api-v1 1.0.11+766e951ba2
+	- fabric-api 0.169.2+26.4
+	- fabric-api-base 2.1.2+59cb0b3ba2
+	- fabric-api-lookup-api-v1 2.0.31+24b2efa9a2
+	- fabric-biome-api-v1 20.2.7+2519ef36a2
+	- fabric-block-api-v1 3.2.0+766e951ba2
+	- fabric-block-getter-api-v2 2.0.15+42ae23a1a2
+	- fabric-client-gametest-api-v1 6.0.24+fae1020ba2
+	- fabric-command-api-v2 4.0.4+0d7d78eda2
+	- fabric-content-registries-v0 16.0.1+10acde1ba2
+	- fabric-convention-tags-v2 4.12.4+f30078ada2
+	- fabric-crash-report-info-v1 1.0.11+24b2efa9a2
+	- fabric-creative-tab-api-v1 5.0.32+766e951ba2
+	- fabric-data-attachment-api-v1 2.2.51+69b04459a2
+	- fabric-data-generation-api-v1 28.0.13+a2876701a2
+	- fabric-debug-api-v1 1.0.12+dc58e406a2
+	- fabric-dimensions-v1 5.1.29+766e951ba2
+	- fabric-entity-events-v1 6.0.11+766e951ba2
+	- fabric-events-interaction-v0 5.3.21+766e951ba2
+	- fabric-game-rule-api-v1 5.0.4+a2876701a2
+	- fabric-gametest-api-v1 4.0.52+24b2efa9a2
+	- fabric-item-api-v1 15.0.6+766e951ba2
+	- fabric-key-mapping-api-v1 2.1.4+43822102a2
+	- fabric-lifecycle-events-v1 4.1.15+766e951ba2
+	- fabric-loot-api-v3 4.0.19+766e951ba2
+	- fabric-menu-api-v1 2.0.46+a2876701a2
+	- fabric-message-api-v1 7.1.4+766e951ba2
+	- fabric-mod-protocol-api-v1 1.0.4+74597492a2
+	- fabric-model-loading-api-v1 8.1.2+676b821da2
+	- fabric-networking-api-v1 6.4.8+766e951ba2
+	- fabric-object-builder-api-v1 25.0.16+766e951ba2
+	- fabric-particles-v1 5.0.40+766e951ba2
+	- fabric-permission-api-v1 2.0.5+80c3ccf7a2
+	- fabric-recipe-api-v1 10.0.23+766e951ba2
+	- fabric-registry-sync-v0 8.1.12+766e951ba2
+	- fabric-renderer-api-v1 18.0.1+8eb81800a2
+	- fabric-renderer-indigo 10.0.1+76773767a2
+	- fabric-rendering-fluids-v1 7.0.2+97453797a2
+	- fabric-rendering-v1 30.0.3+766e951ba2
+	- fabric-resource-conditions-api-v1 7.0.3+a2876701a2
+	- fabric-resource-loader-v0 3.3.36+4fc5413fa2
+	- fabric-resource-loader-v1 3.1.8+3a278143a2
+	- fabric-screen-api-v1 6.0.8+766e951ba2
+	- fabric-serialization-api-v1 2.0.13+c31dc046a2
+	- fabric-sound-api-v1 2.0.11+24b2efa9a2
+	- fabric-tag-api-v1 2.1.20+24b2efa9a2
+	- fabric-transfer-api-v1 8.0.40+e9f57327a2
+	- fabric-transitive-access-wideners-v1 9.0.8+fae1020ba2
+	- fabricloader 0.20.1
 	- java 25
-	- minecraft 26.3
+	- minecraft 26.4
 	- mixinextras 0.5.5
-	- tpatools 1.2.2+mc26.3
-[17:52:50] [main/INFO] (FabricLoader/Mixin) SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/ASUS/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.4+mixin.0.8.7/5f66cc9f59b8efaa942155a3d5a30599bf6640dd/sponge-mixin-0.17.4+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
-[17:52:51] [main/INFO] (FabricLoader/MixinExtras|Service) Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
-[17:52:52] [Datafixer Bootstrap #0/INFO] (Minecraft) 307 Datafixer optimizations took 243 milliseconds
-[17:52:56] [Render thread/INFO] (Minecraft) Environment: Environment[discoveryUrl=https://discovery.minecraftservices.com/minecraft/client, name=PROD]
-[17:52:56] [Render thread/INFO] (Minecraft) Setting user: Player413
-[17:52:57] [Render thread/INFO] (TPATools) TPATools mod initializing...
-[17:52:57] [Render thread/INFO] (TPATools) TPATools mod initialized successfully
-[17:52:57] [Render thread/INFO] (Indigo) [Indigo] Registering Indigo renderer!
-[17:52:57] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.4.3-snapshot
-[17:52:57] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: App name: Minecraft
-[17:52:57] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: App version: 26.3
-[17:52:57] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: App ID: com.mojang.minecraft
-[17:52:57] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: SDL revision: SDL-3.4.14-62f10da
-[17:52:57] [Render thread/INFO] (Minecraft) Using graphics backend OpenGL, using drivers: 3.3.0 NVIDIA 591.91
-[17:52:57] [Render thread/INFO] (Minecraft) Using graphics device: NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2 (NVIDIA Corporation)
-[17:52:57] [Render thread/INFO] (Minecraft) Using graphics device extensions: GL_ARB_multi_draw_indirect, GL_ARB_shader_draw_parameters, GL_ARB_base_instance, GL_KHR_debug, GL_ARB_draw_indirect, GL_ARB_clip_control, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
-[17:52:57] [Render thread/INFO] (Minecraft) Created window using SDL video driver: windows
-[17:52:59] [Download-2/ERROR] (Minecraft) Failed to fetch user properties
+	- tpatools 1.2.2+mc26.4
+[12:51:03] [main/INFO] (FabricLoader/Mixin) SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/ASUS/.gradle/caches/modules-2/files-2.1/net.fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/cef8519a91129d0c21fa03bb9378f0e8ca810e5/sponge-mixin-0.17.5+mixin.0.8.7.jar Service=Knot/Fabric Env=CLIENT
+[12:51:04] [main/INFO] (FabricLoader/MixinExtras|Service) Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.5.5).
+[12:51:05] [Datafixer Bootstrap #0/INFO] (Minecraft) 312 Datafixer optimizations took 253 milliseconds
+[12:51:10] [Render thread/INFO] (Minecraft) Environment: Environment[discoveryUrl=https://discovery.minecraftservices.com/minecraft/client, name=PROD]
+[12:51:10] [Render thread/INFO] (Minecraft) Setting user: Player228
+[12:51:10] [Render thread/INFO] (TPATools) TPATools mod initializing...
+[12:51:10] [Render thread/INFO] (TPATools) TPATools mod initialized successfully
+[12:51:10] [Render thread/INFO] (Indigo) [Indigo] Registering Indigo renderer!
+[12:51:11] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.4.3-snapshot
+[12:51:11] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: App name: Minecraft
+[12:51:11] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: App version: 26.4
+[12:51:11] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: App ID: com.mojang.minecraft
+[12:51:11] [Render thread/INFO] (Minecraft) SDL [SYSTEM]: SDL revision: SDL-3.4.14-62f10da
+[12:51:11] [Render thread/INFO] (Minecraft) Enabling optional FeatureSet [Wireframe]
+[12:51:11] [Render thread/INFO] (Minecraft) Enabling optional FeatureSet [AMD Buffer Marker]
+[12:51:11] [Render thread/INFO] (Minecraft) Optional FeatureSet [NV Diagnostic Checkpoint] supported but device condition failed and will not be enabled
+[12:51:11] [Render thread/INFO] (Minecraft) Enabling optional FeatureSet [EXT MultiDraw]
+[12:51:11] [Render thread/INFO] (Minecraft) Enabling optional FeatureSet [Calibrated Timestamps]
+[12:51:11] [Render thread/INFO] (Minecraft) Enabling optional FeatureSet [DXGI Surface]
+[12:51:11] [Render thread/INFO] (Minecraft) Using graphics backend Vulkan, using drivers: 1.4.325 NVIDIA 591.91
+[12:51:11] [Render thread/INFO] (Minecraft) Using graphics device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA)
+[12:51:11] [Render thread/INFO] (Minecraft) Using graphics device extensions: VK_EXT_calibrated_timestamps (D), VK_KHR_external_memory_win32 (D), VK_KHR_synchronization2 (D), VK_EXT_multi_draw (D), VK_AMD_buffer_marker (D), VK_EXT_vertex_attribute_divisor (D), VK_KHR_win32_surface (I), VK_KHR_swapchain (D), VK_KHR_surface (I), VK_KHR_external_semaphore_win32 (D), VK_EXT_debug_utils (I)
+[12:51:11] [Render thread/INFO] (Minecraft) Created window using SDL video driver: windows
+[12:51:12] [Download-2/ERROR] (Minecraft) Failed to fetch user properties
 com.mojang.authlib.exceptions.InvalidCredentialsException: Status: 401
-	at knot//com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:70)
-	at knot//com.mojang.authlib.services.MinecraftServicesUserApiService.fetchProperties(MinecraftServicesUserApiService.java:168)
-	at knot//net.minecraft.client.Minecraft.lambda$new$1(Minecraft.java:451)
+	at knot//com.mojang.authlib.exceptions.MinecraftClientHttpException.toAuthenticationException(MinecraftClientHttpException.java:67)
+	at knot//com.mojang.authlib.services.MinecraftServicesUserApiService.fetchProperties(MinecraftServicesUserApiService.java:165)
+	at knot//net.minecraft.client.Minecraft.lambda$new$1(Minecraft.java:455)
 	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1789)
 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
 	at java.base/java.lang.Thread.run(Thread.java:1474)
 Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=ErrorResponse[path=/player/attributes, error=null, errorMessage=null, details=null]]
-	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.buildHttpException(MinecraftClient.java:170)
-	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.readServiceResponse(MinecraftClient.java:147)
-	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.getWithEtag(MinecraftClient.java:81)
-	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:65)
-	at knot//com.mojang.authlib.services.MinecraftServicesUserApiService.fetchProperties(MinecraftServicesUserApiService.java:118)
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.buildHttpException(MinecraftClient.java:186)
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.readServiceResponse(MinecraftClient.java:163)
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.getWithEtag(MinecraftClient.java:101)
+	at knot//com.mojang.authlib.minecraft.client.MinecraftClient.get(MinecraftClient.java:85)
+	at knot//com.mojang.authlib.services.MinecraftServicesUserApiService.fetchProperties(MinecraftServicesUserApiService.java:115)
 	... 5 more
-[17:52:59] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, vanilla, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-creative-tab-api-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-debug-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-key-mapping-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v3, fabric-menu-api-v1, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-permission-api-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, tpatools
-[17:52:59] [Worker-Main-22/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
-[17:52:59] [Worker-Main-20/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
-[17:52:59] [Worker-Main-3/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
-[17:53:00] [Download-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
-[17:53:00] [Download-1/ERROR] (Minecraft) Failed to fetch Realms feature flags
+[12:51:12] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, vanilla, fabric-advancement-api-v1, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-getter-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-creative-tab-api-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-debug-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-key-mapping-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v3, fabric-menu-api-v1, fabric-message-api-v1, fabric-mod-protocol-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-permission-api-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, tpatools
+[12:51:12] [Worker-Main-21/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
+[12:51:12] [Worker-Main-22/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
+[12:51:12] [Worker-Main-19/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
+[12:51:13] [Download-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[12:51:13] [Download-1/ERROR] (Minecraft) Failed to fetch Realms feature flags
 com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC'
-	at knot//com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:625)
-	at knot//com.mojang.realmsclient.client.RealmsClient.fetchFeatureFlags(RealmsClient.java:204)
+	at knot//com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:703)
+	at knot//com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:674)
+	at knot//com.mojang.realmsclient.client.RealmsClient.fetchFeatureFlags(RealmsClient.java:222)
 	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1789)
 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
 	at java.base/java.lang.Thread.run(Thread.java:1474)
-[17:53:00] [Render thread/INFO] (Minecraft) OpenAL initialized on device OpenAL Soft on 扬声器 (Realtek(R) Audio)
-[17:53:00] [Render thread/INFO] (Minecraft) Sound engine started
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/blocks.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
-[17:53:00] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
-[17:53:01] [Download-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
-[17:53:01] [Download-1/ERROR] (Minecraft) Couldn't connect to realms
+[12:51:13] [Signaling/WARN] (Minecraft) Signaling authentication rejected; reconnect disabled for this service
+java.util.concurrent.CompletionException: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=null]
+	at java.base/java.util.concurrent.CompletableFuture.wrapInCompletionException(CompletableFuture.java:323)
+	at java.base/java.util.concurrent.CompletableFuture.encodeThrowable(CompletableFuture.java:359)
+	at java.base/java.util.concurrent.CompletableFuture.completeThrowable(CompletableFuture.java:364)
+	at java.base/java.util.concurrent.CompletableFuture$UniApply.tryFire(CompletableFuture.java:670)
+	at java.base/java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:531)
+	at java.base/java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:635)
+	at java.base/java.util.concurrent.CompletableFuture$UniWhenComplete.tryFire(CompletableFuture.java:865)
+	at java.base/java.util.concurrent.CompletableFuture$Completion.exec(CompletableFuture.java:504)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+Caused by: MinecraftClientHttpException[type=HTTP_ERROR, status=401, response=null]
+	at knot//com.mojang.authlib.services.signaling.MinecraftServicesSignalingService.lambda$fetchConfiguration$2(MinecraftServicesSignalingService.java:332)
+	at java.base/java.util.concurrent.CompletableFuture$UniApply.tryFire(CompletableFuture.java:667)
+	... 8 more
+[12:51:14] [Render thread/INFO] (Minecraft) OpenAL initialized on device OpenAL Soft on 扬声器 (AULA-G7Pro)
+[12:51:14] [Render thread/INFO] (Minecraft) Sound engine started
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/blocks.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[12:51:14] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[12:51:14] [Download-1/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[12:51:14] [Download-1/ERROR] (Minecraft) Couldn't connect to realms
 com.mojang.realmsclient.exception.RealmsServiceException: Realms authentication error with message 'java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC'
-	at knot//com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:625)
-	at knot//com.mojang.realmsclient.client.RealmsClient.clientCompatible(RealmsClient.java:354)
+	at knot//com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:703)
+	at knot//com.mojang.realmsclient.client.RealmsClient.execute(RealmsClient.java:674)
+	at knot//com.mojang.realmsclient.client.RealmsClient.clientCompatible(RealmsClient.java:372)
 	at knot//com.mojang.realmsclient.RealmsAvailability.lambda$check$0(RealmsAvailability.java:48)
 	at java.base/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1789)
 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1090)
 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:614)
 	at java.base/java.lang.Thread.run(Thread.java:1474)
-[17:53:05] [Worker-Main-22/INFO] (Minecraft) Loaded 1866 advancements
-[17:53:05] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 67 new biomes in 794.7 μs
-[17:53:05] [Server thread/INFO] (TPATools) TPATools mod: Server starting...
-[17:53:05] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.3
-[17:53:05] [Server thread/INFO] (Minecraft) Generating keypair
-[17:53:05] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
-[17:53:05] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
-[17:53:05] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:overworld
-[17:53:05] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:the_nether
-[17:53:06] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:the_end
-[17:53:06] [Server thread/INFO] (Minecraft) Loading 49 chunks for player spawn...
-[17:53:06] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
-[17:53:06] [Server thread/INFO] (Minecraft) 准备生成区域中：98%
-[17:53:06] [Server thread/INFO] (Minecraft) Time elapsed: 1072 ms
-[17:53:07] [Server thread/INFO] (Minecraft) Player413[local:E:44ad6f9c] logged in with entity id 82 at (95524.54254247234, 65.16610926093821, -56670.88093829408)
-[17:53:07] [Server thread/INFO] (Minecraft) System chat: Player413加入了游戏
-[17:53:07] [Server thread/INFO] (Minecraft) Changing view distance to 12, from 10
-[17:53:07] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
-[17:53:07] [Render thread/INFO] (Minecraft) Loaded 2 advancements
-[17:53:07] [Render thread/WARN] (Minecraft) Requested post effect does not exist: minecraft:end_of_frame
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 2 reached during a single frame. New capacity will be 8.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 2 reached during a single frame. New capacity will be 4.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 8 reached during a single frame. New capacity will be 32.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 4 reached during a single frame. New capacity will be 16.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 32 reached during a single frame. New capacity will be 64.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 16 reached during a single frame. New capacity will be 32.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 64 reached during a single frame. New capacity will be 128.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 32 reached during a single frame. New capacity will be 64.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 128 reached during a single frame. New capacity will be 256.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 64 reached during a single frame. New capacity will be 128.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 256 reached during a single frame. New capacity will be 512.
-[17:53:07] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 128 reached during a single frame. New capacity will be 256.
-[17:53:08] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 512 reached during a single frame. New capacity will be 1024.
-[17:53:08] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 256 reached during a single frame. New capacity will be 512.
-[17:53:08] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 1024 reached during a single frame. New capacity will be 2048.
-[17:53:09] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 512 reached during a single frame. New capacity will be 1024.
-[17:53:10] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
-[17:53:18] [Render thread/INFO] (Minecraft) [System] [CHAT] ====== TPATools - Home/otherlist ======\n         - 可用的公开家 -\n\n- 1，拥有者 Player927\n  minecraft:overworld (x=95530.11, y=72.00, z=-56672.68)\n  [传送]\n\n=============================\n
-[17:53:22] [Render thread/INFO] (Minecraft) [System] [CHAT] 将在 3 秒后传送，请勿移动！
-[17:53:22] [Render thread/INFO] (Minecraft) [System] [CHAT] 你移动了！传送已取消。
-[17:53:23] [Render thread/INFO] (Minecraft) [System] [CHAT] 将在 3 秒后传送，请勿移动！
-[17:53:24] [Render thread/INFO] (Minecraft) [System] [CHAT] 你移动了！传送已取消。
-[17:53:34] [Render thread/INFO] (Minecraft) [System] [CHAT] 家 Player927 未找到！
-[17:53:38] [Render thread/INFO] (Minecraft) [System] [CHAT] 将在 3 秒后传送，请勿移动！
-[17:53:41] [Render thread/INFO] (Minecraft) [System] [CHAT] 你移动了！传送已取消。
-[17:53:49] [Render thread/INFO] (Minecraft) [System] [CHAT] 家 1 已设置在当前位置。
-[17:53:59] [Render thread/INFO] (Minecraft) [System] [CHAT] 未找到玩家
-[17:54:06] [Server thread/INFO] (Minecraft) Saving and pausing game...
-[17:54:06] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:overworld
-[17:54:06] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:the_nether
-[17:54:06] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:the_end
-[17:54:08] [Render thread/INFO] (Minecraft) Published LAN server on port 50718
-[17:54:08] [Render thread/INFO] (Minecraft) [System] [CHAT] 此世界现已对局域网开放。端口号为[50718]
-[17:54:10] [Server thread/INFO] (Minecraft) Player Player413 standing on air - force-sending blocks below
-[17:54:32] [Server thread/INFO] (TPATools) TPATools mod: Server stopping...
-[17:54:32] [Server thread/INFO] (Minecraft) Stopping server
-[17:54:32] [Server thread/INFO] (Minecraft) Saving players
-[17:54:32] [Server thread/INFO] (Minecraft) Player413 lost connection: 连接中断
-[17:54:32] [Server thread/INFO] (Minecraft) System chat: Player413退出了游戏
-[17:54:32] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
-[17:54:32] [Server thread/INFO] (Minecraft) Saving worlds
-[17:54:32] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:overworld
-[17:54:32] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:the_nether
-[17:54:32] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.3]'/minecraft:the_end
-[17:54:37] [Render thread/WARN] (Minecraft) Couldn't acquire next surface texture with config Optional[Configuration[width=2560, height=1494, presentMode=IMMEDIATE]]
-com.mojang.renderpearl.api.device.SurfaceException: Cannot acquire minimized window
-	at knot//com.mojang.renderpearl.backend.opengl.GlSurface.acquireNextTexture(GlSurface.java:51)
-	at knot//com.mojang.renderpearl.frontend.FrontendGpuSurface.acquireNextTexture(FrontendGpuSurface.java:71)
-	at knot//net.minecraft.client.Minecraft.renderFrame(Minecraft.java:1330)
-	at knot//net.minecraft.client.Minecraft.runTick(Minecraft.java:1274)
-	at knot//net.minecraft.client.Minecraft.run(Minecraft.java:967)
-	at knot//net.minecraft.client.main.Main.main(Main.java:292)
-	at net.fabricmc.loader.impl.game.minecraft.MinecraftGameProvider.launch(MinecraftGameProvider.java:517)
-	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
-	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
-	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
-[17:54:58] [Render thread/INFO] (Minecraft) Connecting to 0:0:0:0:0:ffff:a9fe:5cd4%9:50793, 25565
-[17:55:18] [Render thread/INFO] (Minecraft) Stopping!
+[12:51:23] [Worker-Main-5/INFO] (Minecraft) Loaded 1919 advancements
+[12:51:23] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 68 new biomes in 859.1 μs
+[12:51:23] [Server thread/INFO] (TPATools) TPATools mod: Server starting...
+[12:51:23] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.4
+[12:51:23] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[12:51:23] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
+[12:51:23] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:overworld
+[12:51:23] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_end
+[12:51:24] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_nether
+[12:51:24] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
+[12:51:24] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
+[12:51:24] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
+[12:51:25] [Server thread/INFO] (Minecraft) 准备生成区域中：87%
+[12:51:25] [Server thread/INFO] (Minecraft) 准备生成区域中：87%
+[12:51:26] [Server thread/INFO] (Minecraft) Time elapsed: 2462 ms
+[12:51:26] [Server thread/INFO] (Minecraft) Player228[local:E:68c0c181] logged in with entity id 1 at (2.5, 91.0, -1.5)
+[12:51:26] [Server thread/INFO] (Minecraft) System chat: Player228加入了游戏
+[12:51:26] [Server thread/INFO] (Minecraft) Changing view distance to 12, from 10
+[12:51:26] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[12:51:26] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[12:51:26] [Render thread/WARN] (Minecraft) Requested post effect does not exist: minecraft:end_of_frame
+[12:51:26] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[12:51:26] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[12:51:26] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[12:51:26] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 2 reached during a single frame. New capacity will be 8.
+[12:51:26] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 2 reached during a single frame. New capacity will be 8.
+[12:51:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[12:51:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[12:51:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[12:51:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[12:51:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[12:51:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[12:51:29] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 64 reached during a single frame. New capacity will be 128.
+[12:51:29] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 64 reached during a single frame. New capacity will be 128.
+[12:51:30] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 128 reached during a single frame. New capacity will be 256.
+[12:51:30] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 128 reached during a single frame. New capacity will be 256.
+[12:51:33] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 256 reached during a single frame. New capacity will be 512.
+[12:51:33] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 256 reached during a single frame. New capacity will be 512.
+[12:51:35] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[12:51:35] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:overworld
+[12:51:35] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_end
+[12:51:35] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_nether
+[12:51:39] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 512 reached during a single frame. New capacity will be 1024.
+[12:51:39] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 512 reached during a single frame. New capacity will be 1024.
+[12:51:40] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 1024 reached during a single frame. New capacity will be 2048.
+[12:51:40] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 1024 reached during a single frame. New capacity will be 2048.
+[12:51:46] [Render thread/INFO] (Minecraft) Loaded 18 advancements
+[12:51:52] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[12:52:05] [Render thread/INFO] (Minecraft) [System] [CHAT] ====== TPATools - setting ======\n- 设置语言 (setlanguage)\n[简体中文] [英文] [法文] [西班牙文] [葡萄牙文] [有点萌的中文？]\n- 设置最大拥有家数量 (setmaxhome)\n[2] [3] [5] [设置最大拥有家数量]\n- 设置指定指令是否需要OP (needop)\n[tpa] [home] [grave] [back] [warp] [rtp]\n- TPA超时时间 (tpawaittime)\n[30] [60] [TPA超时时间]\n- TPA冷却时间 (tpacdtime)\n[0] [10] [30] [TPA冷却时间]\n- 家园邀请冷却时间 (homeinvitecdtime)\n[0] [10] [30] [家园邀请冷却时间]\n- 家园邀请超时时间 (homeinviteovertime)\n[30] [60] [120] [家园邀请超时时间]\n- 是否允许在tpa时传送骑乘实体 (allowteleportrideentity)\n[启用]\n- 安全传送检测 (safeteleport)\n[启用]\n- RTP范围 (rtpscope)\n[10000] [20000] [50000] [100000] [自定义]\n- RTP冷却时间 (rtpcdtime)\n[30] [60] [120] [自定义]\n- 设置最大warp数量 (setmaxwarpcount)\n[1] [2] [3] [4] [5] [自定义]\n- 是否启用传送延迟 (teleportneedtime)\n[启用]\n- 传送延迟时间 (teleportdelaytime)\n[3] [5] [自定义]\n- 调试模式 (debug)\n[禁用]\n=============================\n
+[12:52:15] [Render thread/INFO] (Minecraft) [System] [CHAT] 家 1 已设置在当前位置。
+[12:52:27] [Render thread/INFO] (Minecraft) [System] [CHAT] 名为 1 的家已存在！
+[12:52:30] [Render thread/INFO] (Minecraft) [System] [CHAT] 已传送至家 1。
+[12:52:33] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为生存模式]
+[12:52:33] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为生存模式
+[12:52:34] [Render thread/INFO] (Minecraft) [System] [CHAT] 将在 3 秒后传送，请勿移动！
+[12:52:36] [Render thread/INFO] (Minecraft) [System] [CHAT] 你移动了！传送已取消。
+[12:52:40] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为创造模式]
+[12:52:40] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为创造模式
+[12:52:41] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[12:52:52] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[12:52:52] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:overworld
+[12:52:52] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_end
+[12:52:52] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_nether
+[12:53:05] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[12:53:18] [Server thread/INFO] (Minecraft) System chat: [Player228: 召唤了新的苦力怕]
+[12:53:18] [Render thread/INFO] (Minecraft) [System] [CHAT] 召唤了新的苦力怕
+[12:53:27] [Server thread/INFO] (Minecraft) System chat: Player228取得了进度[怪物猎人]
+[12:53:27] [Render thread/INFO] (Minecraft) [System] [CHAT] Player228取得了进度[怪物猎人]
+[12:53:27] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[12:54:00] [Render thread/INFO] (Minecraft) [System] [CHAT] [调试]： 判定箱：显示
+[12:54:07] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[12:54:15] [Render thread/INFO] (Minecraft) [System] [CHAT] 苦力怕拥有以下实体数据：{Brain: {memories: {}}, powered: 0b, Invulnerable: 0b, FallFlying: 0b, PortalCooldown: 0, AbsorptionAmount: 0.0f, DeathTime: 0s, PersistenceRequired: 0b, UUID: [I; -956023556, 1398162207, -1354516201, 2122294299], Fuse: 30s, Motion: [0.0d, -0.0784000015258789d, 0.0d], Health: 20.0f, LeftHanded: 0b, fall_distance: 0.0d, Air: 300s, OnGround: 1b, ignited: 0b, Rotation: [79.90481f, 0.0f], current_impulse_context_reset_grace_time: 0, Pos: [-5.5d, 102.0d, -11.5d], Fire: 0s, CanPickUpLoot: 0b, attributes: [{id: "minecraft:movement_speed", base: 0.25d}, {id: "minecraft:follow_range", modifiers: [{amount: -0.014753917327545418d, id: "minecraft:random_spawn_bonus", operation: "add_multiplied_base"}], base: 16.0d}], HurtTime: 0s, ExplosionRadius: 3b}
+[12:54:30] [Render thread/INFO] (Minecraft) [System] [CHAT] 没有与health相匹配的元素
+[12:54:40] [Render thread/INFO] (Minecraft) [System] [CHAT] 苦力怕拥有以下实体数据：{Brain: {memories: {}}, powered: 0b, Invulnerable: 0b, FallFlying: 0b, last_hurt_by_mob: [I; -306653533, -482525509, -1958544387, 2023435552], PortalCooldown: 0, AbsorptionAmount: 0.0f, DeathTime: 0s, ticks_since_last_hurt_by_mob: 62, PersistenceRequired: 0b, UUID: [I; -956023556, 1398162207, -1354516201, 2122294299], last_hurt_by_player_memory_time: 38, Fuse: 30s, Motion: [0.0d, -0.0784000015258789d, 0.0d], Health: 18.0f, last_hurt_by_player: [I; -306653533, -482525509, -1958544387, 2023435552], LeftHanded: 0b, fall_distance: 0.0d, Air: 300s, OnGround: 1b, ignited: 0b, Rotation: [79.90481f, 0.0f], current_impulse_context_reset_grace_time: 0, Pos: [-5.699999988079071d, 102.0d, -11.699999988079071d], Fire: 0s, CanPickUpLoot: 0b, attributes: [{id: "minecraft:movement_speed", base: 0.25d}, {id: "minecraft:follow_range", modifiers: [{amount: -0.014753917327545418d, id: "minecraft:random_spawn_bonus", operation: "add_multiplied_base"}], base: 16.0d}], HurtTime: 0s, ExplosionRadius: 3b}
+[12:55:00] [Render thread/INFO] (Minecraft) [System] [CHAT] 苦力怕拥有以下实体数据：18.0f
+[12:55:03] [Render thread/INFO] (Minecraft) [System] [CHAT] 苦力怕拥有以下实体数据：15.0f
+[12:55:07] [Render thread/INFO] (Minecraft) [System] [CHAT] 苦力怕拥有以下实体数据：13.0f
+[12:55:55] [Render thread/INFO] (Minecraft) [System] [CHAT] 目标方块不是方块实体
+[12:56:01] [Render thread/INFO] (Minecraft) [System] [CHAT] 目标方块不是方块实体
+[12:56:08] [Render thread/INFO] (Minecraft) [System] [CHAT] 目标方块不是方块实体
+[12:56:20] [Render thread/INFO] (Minecraft) [System] [CHAT] 目标方块不是方块实体
+[12:56:47] [Render thread/INFO] (Minecraft) [System] [CHAT] 目标方块不是方块实体
+[12:56:57] [Render thread/INFO] (Minecraft) [System] [CHAT] 目标方块不是方块实体
+[12:57:14] [Server thread/INFO] (Minecraft) Locating element minecraft:ice_spikes took 572 ms
+[12:57:14] [Render thread/INFO] (Minecraft) [System] [CHAT] 最近的minecraft:ice_spikes位于[3607, 101, -3605]（5091个方块外）
+[12:57:16] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至3607.500000, 101.000000, -3604.500000]
+[12:57:16] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至3607.500000, 101.000000, -3604.500000
+[12:57:16] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[12:57:22] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 2048 reached during a single frame. New capacity will be 4096.
+[12:57:22] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 2048 reached during a single frame. New capacity will be 4096.
+[12:58:13] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[12:58:16] [Server thread/INFO] (Minecraft) System chat: [Player228: 召唤了新的僵尸]
+[12:58:16] [Render thread/INFO] (Minecraft) [System] [CHAT] 召唤了新的僵尸
+[12:58:57] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为旁观模式]
+[12:58:57] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为旁观模式
+[12:58:58] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Command Buffer, capacity limit of 4096 reached during a single frame. New capacity will be 8192.
+[12:58:58] [Render thread/INFO] (Minecraft) Resizing Chunk Sections Instanced, capacity limit of 4096 reached during a single frame. New capacity will be 8192.
+[12:59:00] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[12:59:30] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为创造模式]
+[12:59:30] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为创造模式
+[12:59:32] [Render thread/INFO] (Minecraft) [System] [CHAT] [调试]： 高级提示框：显示
+[12:59:57] [Render thread/INFO] (Minecraft) [System] [CHAT] 僵尸拥有以下实体数据：{Brain: {memories: {}}, IsBaby: 0b, Invulnerable: 0b, FallFlying: 0b, FreezingTime: -1, PortalCooldown: 0, AbsorptionAmount: 0.0f, InWaterTime: -1, active_effects: [{duration: 9467, show_icon: 1b, id: "minecraft:night_vision"}], DeathTime: 0s, PersistenceRequired: 0b, UUID: [I; 1250117956, 1678985615, -1865911861, 865812469], Motion: [0.0d, -0.0784000015258789d, 0.0d], Health: 20.0f, LeftHanded: 0b, fall_distance: 0.0d, Air: 300s, OnGround: 1b, Rotation: [47.50911f, 0.0f], current_impulse_context_reset_grace_time: 0, Pos: [3597.5d, 64.0d, -3564.5d], CanBreakDoors: 0b, Fire: 0s, FrostbiteConversionTime: -1, CanPickUpLoot: 0b, attributes: [{id: "minecraft:knockback_resistance", modifiers: [{amount: 0.046858627819273045d, id: "minecraft:random_spawn_bonus", operation: "add_value"}], base: 0.0d}, {id: "minecraft:movement_speed", base: 0.23000000417232513d}, {id: "minecraft:follow_range", modifiers: [{amount: 0.03441617246499471d, id: "minecraft:random_spawn_bonus", operation: "add_multiplied_base"}], base: 35.0d}, {id: "minecraft:spawn_reinforcements", base: 0.07533570870382125d}], HurtTime: 0s, DrownedConversionTime: -1}
+[13:00:11] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将1个效果应用于Player228]
+[13:00:11] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将1个效果应用于Player228
+[13:00:18] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将1个效果应用于Player228]
+[13:00:18] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将1个效果应用于Player228
+[13:00:20] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为旁观模式]
+[13:00:20] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为旁观模式
+[13:00:37] [Server thread/INFO] (Minecraft) Locating element minecraft:ice_caves took 22 ms
+[13:00:37] [Render thread/INFO] (Minecraft) [System] [CHAT] 最近的minecraft:ice_caves位于[4090, 2, -3768]（505个方块外）
+[13:00:39] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至4090.500000, 2.000000, -3767.500000]
+[13:00:39] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至4090.500000, 2.000000, -3767.500000
+[13:00:39] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[13:00:42] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[13:01:13] [Server thread/INFO] (Minecraft) Locating element minecraft:ice_spikes took 1 ms
+[13:01:13] [Render thread/INFO] (Minecraft) [System] [CHAT] 最近的minecraft:ice_spikes位于[3903, 55, -3840]（212个方块外）
+[13:01:15] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至3903.500000, 55.000000, -3839.500000]
+[13:01:15] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至3903.500000, 55.000000, -3839.500000
+[13:02:00] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为创造模式]
+[13:02:00] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为创造模式
+[13:03:25] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:03:32] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[13:03:36] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:03:44] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至4090.500000, 2.000000, -3767.500000]
+[13:03:44] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至4090.500000, 2.000000, -3767.500000
+[13:03:47] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为旁观模式]
+[13:03:47] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为旁观模式
+[13:04:01] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至10000.500000, 100.000000, 10000.500000]
+[13:04:01] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至10000.500000, 100.000000, 10000.500000
+[13:04:01] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[13:04:03] [Render thread/INFO] (Minecraft) Loaded 61 advancements
+[13:04:05] [Server thread/INFO] (Minecraft) Locating element minecraft:ice_spikes took 8 ms
+[13:04:05] [Render thread/INFO] (Minecraft) [System] [CHAT] 最近的minecraft:ice_spikes位于[10162, 100, 9557]（472个方块外）
+[13:04:13] [Server thread/INFO] (Minecraft) Locating element minecraft:ice_caves took 7 ms
+[13:04:13] [Render thread/INFO] (Minecraft) [System] [CHAT] 最近的minecraft:ice_caves位于[9490, 36, 9525]（636个方块外）
+[13:04:15] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至9490.500000, 36.000000, 9525.500000]
+[13:04:15] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至9490.500000, 36.000000, 9525.500000
+[13:04:41] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[13:04:41] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:overworld
+[13:04:41] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_end
+[13:04:41] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_nether
+[13:04:49] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为创造模式]
+[13:04:49] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为创造模式
+[13:04:50] [Render thread/INFO] (Minecraft) Loaded 68 advancements
+[13:05:33] [Render thread/INFO] (Minecraft) [System] [CHAT] 在合理距离内找不到类型为“minecraft:test_instance”的兴趣点
+[13:06:18] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为旁观模式]
+[13:06:18] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为旁观模式
+[13:06:20] [Render thread/INFO] (Minecraft) Loaded 68 advancements
+[13:06:22] [Server thread/WARN] (Minecraft) Trying to set block entity net.minecraft.world.level.block.entity.BrushableBlockEntity@16d3d733 at position BlockPos{x=9377, y=43, z=9054}, but state Block{minecraft:chest}[facing=north,type=single,waterlogged=false] does not allow it
+[13:06:22] [Render thread/INFO] (Minecraft) Loaded 68 advancements
+[13:06:23] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将自己的游戏模式设置为创造模式]
+[13:06:23] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将自己的游戏模式设置为创造模式
+[13:06:38] [Render thread/INFO] (Minecraft) Loaded 68 advancements
+[13:06:40] [Render thread/WARN] (Minecraft) Unable to play unknown or empty soundEvent: minecraft:entity.salmon.ambient
+[13:06:42] [Render thread/INFO] (Minecraft) Loaded 79 advancements
+[13:07:14] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将击退 II魔咒应用于Player228的物品上]
+[13:07:14] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将击退 II魔咒应用于Player228的物品上
+[13:07:26] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[13:07:47] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将1个[金合欢木船]给予Player228]
+[13:07:47] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将1个[金合欢木船]给予Player228
+[13:07:47] [Render thread/INFO] (Minecraft) Loaded 90 advancements
+[13:07:49] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:08:03] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:08:22] [Server thread/INFO] (Minecraft) Locating element minecraft:ocean took 71 ms
+[13:08:22] [Render thread/INFO] (Minecraft) [System] [CHAT] 最近的minecraft:ocean位于[7749, 63, 7525]（2240个方块外）
+[13:08:48] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将Player228传送至7749.500000, 63.000000, 7525.500000]
+[13:08:48] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将Player228传送至7749.500000, 63.000000, 7525.500000
+[13:08:49] [Render thread/INFO] (Minecraft) Loaded 90 advancements
+[13:09:11] [Render thread/INFO] (Minecraft) Loaded 90 advancements
+[13:09:14] [Render thread/WARN] (Minecraft) Unable to play unknown or empty soundEvent: minecraft:entity.cod.ambient
+[13:09:17] [Render thread/INFO] (Minecraft) Loaded 90 advancements
+[13:09:22] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:09:49] [Server thread/INFO] (Minecraft) System chat: [Player228: 召唤了新的猪]
+[13:09:49] [Render thread/INFO] (Minecraft) [System] [CHAT] 召唤了新的猪
+[13:10:34] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将1个[胡萝卜钓竿]给予Player228]
+[13:10:34] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将1个[胡萝卜钓竿]给予Player228
+[13:10:34] [Render thread/INFO] (Minecraft) Loaded 91 advancements
+[13:11:05] [Render thread/INFO] (Minecraft) Loaded 91 advancements
+[13:11:09] [Render thread/INFO] (Minecraft) Loaded 91 advancements
+[13:11:54] [Server thread/INFO] (Minecraft) System chat: [Player228: 已更改位于7991, 62, 7835的方块]
+[13:11:54] [Render thread/INFO] (Minecraft) [System] [CHAT] 已更改位于7991, 62, 7835的方块
+[13:12:24] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:13:16] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:14:05] [Render thread/INFO] (Minecraft) Loaded 91 advancements
+[13:15:27] [Render thread/INFO] (Minecraft) [System] [CHAT] 应为字面量"
+[13:15:27] [Render thread/INFO] (Minecraft) [System] [CHAT] ...antments={[id:"knockback",6]}]<--[此处]
+[13:15:58] [Render thread/INFO] (Minecraft) [System] [CHAT] [调试]： 服务端方块数据已复制到剪贴板
+[13:16:03] [Server thread/INFO] (Minecraft) System chat: [Player228: 已更改位于8457, 63, 7395的方块]
+[13:16:03] [Render thread/INFO] (Minecraft) [System] [CHAT] 已更改位于8457, 63, 7395的方块
+[13:17:00] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:17:30] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将冰霜行者 I魔咒应用于Player228的物品上]
+[13:17:30] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将冰霜行者 I魔咒应用于Player228的物品上
+[13:17:38] [Render thread/INFO] (Minecraft) [System] [CHAT] [调试]： 服务端方块数据已复制到剪贴板
+[13:17:42] [Server thread/INFO] (Minecraft) System chat: [Player228: 已更改位于8457, 63, 7395的方块]
+[13:17:42] [Render thread/INFO] (Minecraft) [System] [CHAT] 已更改位于8457, 63, 7395的方块
+[13:17:56] [Server thread/INFO] (Minecraft) Player Player228 standing on air - force-sending blocks below
+[13:18:10] [Server thread/INFO] (Minecraft) System chat: [Player228: 已更改位于8457, 63, 7395的方块]
+[13:18:10] [Render thread/INFO] (Minecraft) [System] [CHAT] 已更改位于8457, 63, 7395的方块
+[13:19:12] [Render thread/INFO] (Minecraft) [System] [CHAT] 未知或不完整的命令。错误见下
+[13:19:12] [Render thread/INFO] (Minecraft) [System] [CHAT] ....feet with<--[此处]
+[13:19:57] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将1个[下界合金靴子]给予Player228]
+[13:19:57] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将1个[下界合金靴子]给予Player228
+[13:20:09] [Server thread/INFO] (Minecraft) System chat: [Player228: 已用[下界合金靴子]替换硫方怪的1个槽位]
+[13:20:09] [Render thread/INFO] (Minecraft) [System] [CHAT] 已用[下界合金靴子]替换硫方怪的1个槽位
+[13:20:19] [Render thread/INFO] (Minecraft) Loaded 97 advancements
+[13:20:36] [Server thread/INFO] (Minecraft) System chat: [Player228: 召唤了新的猪]
+[13:20:36] [Render thread/INFO] (Minecraft) [System] [CHAT] 召唤了新的猪
+[13:21:43] [Render thread/INFO] (Minecraft) Loaded 97 advancements
+[13:22:35] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[13:22:35] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:overworld
+[13:22:35] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_end
+[13:22:35] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_nether
+[13:22:36] [Server thread/INFO] (TPATools) TPATools mod: Server stopping...
+[13:22:36] [Server thread/INFO] (Minecraft) Stopping server
+[13:22:36] [Server thread/INFO] (Minecraft) Saving players
+[13:22:36] [Server thread/INFO] (Minecraft) Player228 lost connection: 连接中断
+[13:22:36] [Server thread/INFO] (Minecraft) System chat: Player228退出了游戏
+[13:22:36] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[13:22:36] [Server thread/INFO] (Minecraft) Saving worlds
+[13:22:36] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:overworld
+[13:22:37] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_end
+[13:22:37] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[26.4]'/minecraft:the_nether
+[13:22:39] [Worker-Main-18/INFO] (Minecraft) Loaded 1919 advancements
+[13:22:53] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 68 new biomes in 272.1 μs
+[13:22:53] [Server thread/INFO] (TPATools) TPATools mod: Server starting...
+[13:22:53] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 26.4
+[13:22:53] [Server thread/INFO] (Minecraft) Selecting global world spawn...
+[13:22:55] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[13:22:55] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
+[13:22:55] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:overworld
+[13:22:55] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:the_end
+[13:22:55] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:the_nether
+[13:22:55] [Server thread/INFO] (Minecraft) Loading 0 chunks for player spawn...
+[13:22:55] [Server thread/INFO] (Minecraft) 准备生成区域中：16%
+[13:22:55] [Server thread/INFO] (Minecraft) Time elapsed: 1846 ms
+[13:22:55] [Server thread/INFO] (Minecraft) Player228[local:E:52fbd6cd] logged in with entity id 19602 at (8.5, 106.0, 8.5)
+[13:22:55] [Server thread/INFO] (Minecraft) System chat: Player228加入了游戏
+[13:22:55] [Server thread/INFO] (Minecraft) Changing view distance to 12, from 10
+[13:22:55] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[13:22:55] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[13:22:55] [Render thread/INFO] (Minecraft) Loaded 13 advancements
+[13:23:02] [Server thread/INFO] (Minecraft) System chat: [Player228: 已更改位于8, 105, 8的方块]
+[13:23:02] [Render thread/INFO] (Minecraft) [System] [CHAT] 已更改位于8, 105, 8的方块
+[13:23:27] [Render thread/INFO] (Minecraft) Loaded 31 advancements
+[13:24:18] [Server thread/INFO] (Minecraft) System chat: [Player228: 已将1个[下界合金矛]给予Player228]
+[13:24:18] [Render thread/INFO] (Minecraft) [System] [CHAT] 已将1个[下界合金矛]给予Player228
+[13:24:31] [Server thread/INFO] (Minecraft) System chat: [Player228: 已用[下界合金靴子]替换硫方怪的1个槽位]
+[13:24:31] [Render thread/INFO] (Minecraft) [System] [CHAT] 已用[下界合金靴子]替换硫方怪的1个槽位
+[13:25:17] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[13:25:17] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:overworld
+[13:25:17] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:the_end
+[13:25:17] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:the_nether
+[13:25:17] [Server thread/INFO] (TPATools) TPATools mod: Server stopping...
+[13:25:17] [Server thread/INFO] (Minecraft) Stopping server
+[13:25:17] [Server thread/INFO] (Minecraft) Saving players
+[13:25:17] [Server thread/INFO] (Minecraft) Player228 lost connection: 连接中断
+[13:25:17] [Server thread/INFO] (Minecraft) System chat: Player228退出了游戏
+[13:25:17] [Server thread/INFO] (Minecraft) Stopping singleplayer server as player logged out
+[13:25:17] [Server thread/INFO] (Minecraft) Saving worlds
+[13:25:17] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:overworld
+[13:25:18] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:the_end
+[13:25:18] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[测试]'/minecraft:the_nether
+[13:25:19] [Render thread/INFO] (Minecraft) Stopping!

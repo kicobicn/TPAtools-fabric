@@ -46,7 +46,7 @@ public class RTPHandler {
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
         dispatcher.register(
                 Commands.literal("rtp")
-                        .requires(source -> ModConfigs.checkCommandPermission(source, "rtp"))
+                        .requires(ModConfigs.permissionPredicate("rtp"))
                         .executes(context -> {
                             try {
                                 ServerPlayer player = context.getSource().getPlayerOrException();

@@ -4,15 +4,23 @@ import com.kicobicn.TPATools.Commands.TPAHandler;
 import com.kicobicn.TPATools.chat.ModChatMenus;
 import com.kicobicn.TPATools.util.ModUtils;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.permissions.PermissionSetSupplier;
+import net.minecraft.server.permissions.PermissionProviderCheck;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -24,6 +32,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -124,58 +133,84 @@ public class ModConfigs {
         return configDir;
     }
 
-    public static boolean checkCommandPermission(CommandSourceStack source, String command) {
+    /**
+     * 判断某条命令当前是否需要 OP。
+     *
+     * <p>参数用 {@link PermissionSetSupplier} 而不是 {@code CommandSourceStack}：
+     * 26.4 在给玩家发送命令树（{@code SuggestionBox.fillUsableCommands}）时会评估
+     * {@code .requires(...)} 谓词，此时权限上下文里的 {@code COMMAND_SOURCE_STACK}
+     * 可能是 {@code SuggestionContext}（例如 {@code ServerPlayer$3}），
+     * 直接强转成 CommandSourceStack 会抛 ClassCastException 把玩家踢下线。
+     * 两者都实现了 {@link PermissionSetSupplier}，用它取权限集合即可。</p>
+     */
+    public static boolean checkCommandPermission(PermissionSetSupplier source, String command) {
         boolean needOp = commandPermissions.getOrDefault(command, false);
         if (needOp) {
-            return Commands.LEVEL_GAMEMASTERS.check(source.permissions()); // 需要OP权限
+            return CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions()); // 需要OP权限
         } else {
             return true; // 不需要OP权限
         }
+    }
+
+
+    /**
+     * 生成 26.4 可接受的「动态 needop」命令谓词。
+     *
+     * <p>26.4 起 Brigadier 的 {@code .requires()} 只接受可识别的谓词：原版
+     * {@link PermissionProviderCheck} 或 Fabric {@link PermissionPredicates} 生成的谓词。
+     * 直接传普通 lambda 会在注册命令时抛 {@code UnsupportedOperationException}
+     * （"Unsupported predicate ..."），客户端在加载世界时卡死。</p>
+     *
+     * <p>注意：{@code PermissionContext#get(COMMAND_SOURCE_STACK)} 的返回类型不是固定的——
+     * 命令执行时通常是 {@code CommandSourceStack}，在构建命令树 / 补全时会变成
+     * {@code SuggestionContext}，所以这里只按接口判断，不能强转。</p>
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Predicate<CommandSourceStack> permissionPredicate(String command) {
+        return (Predicate<CommandSourceStack>) (Predicate) PermissionPredicates.custom(
+                (PermissionContext context) -> {
+                    if (!commandPermissions.getOrDefault(command, false)) {
+                        return true; // 不需要 OP：所有人可见/可用
+                    }
+
+                    // 需要 OP：优先按权限集合判断（命令执行路径），
+                    // 拿不到权限集合时（给玩家发送命令树 / 计算补全时），退回按权限等级判断。
+                    Object source = context.get(PermissionContext.COMMAND_SOURCE_STACK);
+                    if (source instanceof PermissionSetSupplier permissions) {
+                        return checkCommandPermission(permissions, command);
+                    }
+                    PermissionLevel level = context.permissionLevel();
+                    return level != null && level.isEqualOrHigherThan(PermissionLevel.GAMEMASTERS);
+                },
+                false);
+    }
+
+    /** 固定权限等级的谓词（同样必须用 PermissionProviderCheck 包装，不能传 lambda）。 */
+    public static Predicate<CommandSourceStack> levelPredicate(PermissionCheck check) {
+        return new PermissionProviderCheck<>(check);
     }
 
     // 命令权限状态
     public static final Map<String, Boolean> commandPermissions = new HashMap<>();
 
     // Tab补全提供器
-    private static final SuggestionProvider<CommandSourceStack> COMMAND_SUGGESTIONS = (context, builder) -> {
-        return builder.suggest("tpa").suggest("home").suggest("grave").suggest("back").suggest("rtp").suggest("warp").buildFuture();
-    };
+    private static final SuggestionProvider<CommandSourceStack> COMMAND_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("tpa", "home", "grave", "back", "rtp", "warp");
 
-    private static final SuggestionProvider<CommandSourceStack> BOOLEAN_SUGGESTIONS = (context, builder) -> {
-        return builder.suggest("true").suggest("false").buildFuture();
-    };
+    private static final SuggestionProvider<CommandSourceStack> BOOLEAN_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("true", "false");
 
-    private static final SuggestionProvider<CommandSourceStack> LANGUAGE_SUGGESTIONS = (context, builder) -> {
-        return builder.suggest("en_us").suggest("zh_cn").suggest("fr_fr").suggest("pt_br").suggest("es_es").suggest("zh_cn_cute").buildFuture();
-    };
+    private static final SuggestionProvider<CommandSourceStack> LANGUAGE_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("en_us", "zh_cn", "fr_fr", "pt_br", "es_es", "zh_cn_cute");
 
-    private static final SuggestionProvider<CommandSourceStack> RTP_SCOPE_SUGGESTIONS = (context, builder) -> {
-        builder.suggest("10000");
-        builder.suggest("20000");
-        builder.suggest("50000");
-        builder.suggest("100000");
-        return builder.buildFuture();
-    };
+    private static final SuggestionProvider<CommandSourceStack> RTP_SCOPE_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("10000", "20000", "50000", "100000");
 
-    private static final SuggestionProvider<CommandSourceStack> TIME_SUGGESTIONS = (context, builder) -> {
-        builder.suggest("3");
-        builder.suggest("5");
-        builder.suggest("10");
-        builder.suggest("30");
-        builder.suggest("60");
-        builder.suggest("120");
-        builder.suggest("300");
-        return builder.buildFuture();
-    };
+    private static final SuggestionProvider<CommandSourceStack> TIME_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("3", "5", "10", "30", "60", "120", "300");
 
-    private static final SuggestionProvider<CommandSourceStack> MAX_WARP_COUNT_SUGGESTIONS = (context, builder) -> {
-        builder.suggest("1");
-        builder.suggest("2");
-        builder.suggest("3");
-        builder.suggest("4");
-        builder.suggest("5");
-        return builder.buildFuture();
-    };
+    private static final SuggestionProvider<CommandSourceStack> MAX_WARP_COUNT_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("1", "2", "3", "4", "5");
 
     // ==================== 配置持久化 ====================
     private static Path getConfigFile() {
@@ -325,7 +360,7 @@ public class ModConfigs {
                             return 1;
                         })
                         .then(Commands.literal("configs")
-                                .requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+                                .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     ModChatMenus.ConfigMenus.showConfigsMenu(player);
@@ -337,10 +372,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showSetLanguageMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("lang", StringArgumentType.string())
+                                        .then(Commands.argument("lang", StringArgument.string())
                                                 .suggests(LANGUAGE_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    String lang = StringArgumentType.getString(context, "lang");
+                                                    String lang = StringArgument.getString(context, "lang");
                                                     if (lang.equals("en_us") || lang.equals("zh_cn") || lang.equals("fr_fr") || lang.equals("pt_br") || lang.equals("es_es") || lang.equals("zh_cn_cute")) {
                                                         setDefaultLanguage(lang);
                                                         ModUtils.loadTranslations(lang);
@@ -362,9 +397,9 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showSetMaxHomeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("count", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("count", IntegerArgument.integer(1))
                                                 .executes(context -> {
-                                                    int count = IntegerArgumentType.getInteger(context, "count");
+                                                    int count = IntegerArgument.getInteger(context, "count");
                                                     setMaxHomes(count);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback("command.tpatools.setmaxhome.success", "Maximum homes set to %s.", count),
@@ -379,13 +414,13 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showNeedOpMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("command", StringArgumentType.string())
+                                        .then(Commands.argument("command", StringArgument.string())
                                                 .suggests(COMMAND_SUGGESTIONS)
-                                                .then(Commands.argument("enable", StringArgumentType.string())
+                                                .then(Commands.argument("enable", StringArgument.string())
                                                         .suggests(BOOLEAN_SUGGESTIONS)
                                                         .executes(context -> {
-                                                            String command = StringArgumentType.getString(context, "command");
-                                                            String enableStr = StringArgumentType.getString(context, "enable");
+                                                            String command = StringArgument.getString(context, "command");
+                                                            String enableStr = StringArgument.getString(context, "enable");
                                                             boolean enable = enableStr.equalsIgnoreCase("true");
                                                             if (!Arrays.asList("tpa", "home", "grave", "back", "warp", "rtp").contains(command)) {
                                                                 context.getSource().sendFailure(
@@ -412,10 +447,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showTPACDTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("time", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("time", IntegerArgument.integer(0))
                                                 .suggests(TIME_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int time = IntegerArgumentType.getInteger(context, "time");
+                                                    int time = IntegerArgument.getInteger(context, "time");
                                                     setCooldownTime(time * 1000L);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -435,10 +470,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showTPAWaitTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("time", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("time", IntegerArgument.integer(0))
                                                 .suggests(TIME_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int time = IntegerArgumentType.getInteger(context, "time");
+                                                    int time = IntegerArgument.getInteger(context, "time");
                                                     setWaitSeconds(time);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -459,10 +494,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showHomeInviteOverTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("time", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("time", IntegerArgument.integer(1))
                                                 .suggests(TIME_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int time = IntegerArgumentType.getInteger(context, "time");
+                                                    int time = IntegerArgument.getInteger(context, "time");
                                                     setHomeInviteTimeout(time);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -482,10 +517,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showHomeInviteCDTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("time", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("time", IntegerArgument.integer(0))
                                                 .suggests(TIME_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int time = IntegerArgumentType.getInteger(context, "time");
+                                                    int time = IntegerArgument.getInteger(context, "time");
                                                     setHomeInviteCooldown(time);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -505,10 +540,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showAllowTeleportRideEntityMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("enable", StringArgumentType.string())
+                                        .then(Commands.argument("enable", StringArgument.string())
                                                 .suggests(BOOLEAN_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    String enableStr = StringArgumentType.getString(context, "enable");
+                                                    String enableStr = StringArgument.getString(context, "enable");
                                                     boolean enable = enableStr.equalsIgnoreCase("true");
                                                     setAllowTeleportRideEntity(enable);
                                                     context.getSource().sendSuccess(
@@ -527,10 +562,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showSafeTeleportMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("enable", StringArgumentType.string())
+                                        .then(Commands.argument("enable", StringArgument.string())
                                                 .suggests(BOOLEAN_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    String enableStr = StringArgumentType.getString(context, "enable");
+                                                    String enableStr = StringArgument.getString(context, "enable");
                                                     boolean enable = enableStr.equalsIgnoreCase("true");
                                                     setSafeTeleport(enable);
                                                     context.getSource().sendSuccess(
@@ -549,10 +584,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showRTPCooldownTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("time", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("time", IntegerArgument.integer(0))
                                                 .suggests(TIME_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int time = IntegerArgumentType.getInteger(context, "time");
+                                                    int time = IntegerArgument.getInteger(context, "time");
                                                     setRtpCooldownTime(time);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -572,10 +607,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showTeleportNeedTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("enable", StringArgumentType.string())
+                                        .then(Commands.argument("enable", StringArgument.string())
                                                 .suggests(BOOLEAN_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    String enableStr = StringArgumentType.getString(context, "enable");
+                                                    String enableStr = StringArgument.getString(context, "enable");
                                                     boolean enable = enableStr.equalsIgnoreCase("true");
                                                     setTeleportNeedTime(enable);
                                                     context.getSource().sendSuccess(
@@ -594,10 +629,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showTeleportDelayTimeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("time", IntegerArgumentType.integer(1))
+                                        .then(Commands.argument("time", IntegerArgument.integer(1))
                                                 .suggests(TIME_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int time = IntegerArgumentType.getInteger(context, "time");
+                                                    int time = IntegerArgument.getInteger(context, "time");
                                                     setTeleportDelayTime(time);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -617,10 +652,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showRTPScopeMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("scope", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("scope", IntegerArgument.integer(0))
                                                 .suggests(RTP_SCOPE_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int scope = IntegerArgumentType.getInteger(context, "scope");
+                                                    int scope = IntegerArgument.getInteger(context, "scope");
                                                     setRtpScope(scope);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -640,10 +675,10 @@ public class ModConfigs {
                                             ModChatMenus.ConfigMenus.showMaxWarpCountMenu(player);
                                             return 1;
                                         })
-                                        .then(Commands.argument("count", IntegerArgumentType.integer(0))
+                                        .then(Commands.argument("count", IntegerArgument.integer(0))
                                                 .suggests(MAX_WARP_COUNT_SUGGESTIONS)
                                                 .executes(context -> {
-                                                    int count = IntegerArgumentType.getInteger(context, "count");
+                                                    int count = IntegerArgument.getInteger(context, "count");
                                                     setMaxWarpCount(count);
                                                     context.getSource().sendSuccess(
                                                             () -> ModUtils.translateWithFallback(
@@ -659,16 +694,16 @@ public class ModConfigs {
                                                 })))
                         )
                         .then(Commands.literal("debug")
-                                .requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+                                .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     ModChatMenus.ConfigMenus.showDebugMenu(player);
                                     return 1;
                                 })
-                                .then(Commands.argument("enable", StringArgumentType.string())
+                                .then(Commands.argument("enable", StringArgument.string())
                                     .suggests(BOOLEAN_SUGGESTIONS)
                                     .executes(context -> {
-                                        String enableStr = StringArgumentType.getString(context, "enable");
+                                        String enableStr = StringArgument.getString(context, "enable");
                                         boolean enable = enableStr.equalsIgnoreCase("true");
                                         setDebugMode(enable);
                                         context.getSource().sendSuccess(
@@ -682,7 +717,7 @@ public class ModConfigs {
                                         return 1;
                                     })))
                         .then(Commands.literal("about")
-                                .requires(source -> Commands.LEVEL_ALL.check(source.permissions()))
+                                .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_ALL))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     ModChatMenus.ConfigMenus.showAboutMenu(player);
