@@ -73,9 +73,33 @@ public class HomeHandler {
         }
         public Position position;
         public List<UUID> sharedPlayers;
+        /** 分享玩家的 UUID → 玩家名快照，解决离线时 UUID 无法转玩家名的问题。 */
+        public Map<UUID, String> sharedPlayerNames = new HashMap<>();
+        /** 家园主人的名字快照。 */
+        public String ownerName;
+
         public Home(Position position, List<UUID> sharedPlayers) {
             this.position = position;
             this.sharedPlayers = sharedPlayers != null ? sharedPlayers : new ArrayList<>();
+        }
+
+        public void addSharedPlayer(UUID uuid, String name) {
+            if (!sharedPlayers.contains(uuid)) {
+                sharedPlayers.add(uuid);
+            }
+            if (name != null) {
+                sharedPlayerNames.put(uuid, name);
+            }
+        }
+
+        public void removeSharedPlayer(UUID uuid) {
+            sharedPlayers.remove(uuid);
+            sharedPlayerNames.remove(uuid);
+        }
+
+        public void clearSharedPlayers() {
+            sharedPlayers.clear();
+            sharedPlayerNames.clear();
         }
     }
     //邀请系统
@@ -96,6 +120,35 @@ public class HomeHandler {
         }
     }
 
+    /** 玩家当前收到的待处理家园邀请（返回副本，菜单/指令只读使用）。 */
+    public static List<InviteRequest> getPendingInvites(ServerPlayer player) {
+        List<InviteRequest> invites = pendingInvites.get(player.getUUID());
+        if (invites == null || invites.isEmpty()) {
+            return List.of();
+        }
+        return new ArrayList<>(invites);
+    }
+
+    /** 补齐并同步家园主人名与分享玩家名（兼容旧数据中只有 UUID 的情况）。 */
+    public static void fillHomeNames() {
+        for (Map.Entry<UUID, Map<String, Home>> ownerEntry : playerHomes.entrySet()) {
+            UUID ownerUUID = ownerEntry.getKey();
+            for (Home home : ownerEntry.getValue().values()) {
+                home.ownerName = ModUtils.resolvePlayerName(ownerUUID, home.ownerName);
+                if (home.sharedPlayers == null) {
+                    home.sharedPlayers = new ArrayList<>();
+                }
+                if (home.sharedPlayerNames == null) {
+                    home.sharedPlayerNames = new HashMap<>();
+                }
+                home.sharedPlayerNames.keySet().retainAll(home.sharedPlayers);
+                for (UUID shared : home.sharedPlayers) {
+                    home.sharedPlayerNames.put(shared, ModUtils.resolvePlayerName(shared, home.sharedPlayerNames.get(shared)));
+                }
+            }
+        }
+    }
+
     // ==================== 持久化 ====================
     public static void loadHomes() {
         playerHomes.clear();
@@ -113,8 +166,10 @@ public class HomeHandler {
                         Home.Position pos = new Home.Position(
                                 rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"),
                                 rs.getFloat("x_rot"), rs.getFloat("y_rot"), dimension);
+                        Home loadedHome = new Home(pos, new ArrayList<>());
+                        loadedHome.ownerName = rs.getString("owner_name");
                         playerHomes.computeIfAbsent(playerUUID, k -> new HashMap<>())
-                                .put(homeName, new Home(pos, new ArrayList<>()));
+                                .put(homeName, loadedHome);
                     }
                 }
 
@@ -124,10 +179,11 @@ public class HomeHandler {
                         UUID playerUUID = UUID.fromString(rs.getString("player_uuid"));
                         String homeName = rs.getString("home_name");
                         UUID sharedWith = UUID.fromString(rs.getString("shared_with"));
+                        String sharedName = rs.getString("shared_name");
                         Map<String, Home> homes = playerHomes.get(playerUUID);
                         Home home = homes == null ? null : homes.get(homeName);
-                        if (home != null && !home.sharedPlayers.contains(sharedWith)) {
-                            home.sharedPlayers.add(sharedWith);
+                        if (home != null) {
+                            home.addSharedPlayer(sharedWith, sharedName);
                         }
                     }
                 }
@@ -143,6 +199,7 @@ public class HomeHandler {
                     }
                 }
                 ModConfigs.DebugLog.info("Loaded homes and public homes from MySQL");
+                fillHomeNames();
                 return;
             } catch (SQLException | RuntimeException e) {
                 LOGGER.error("Failed to load homes from MySQL: {}", e.getMessage());
@@ -150,7 +207,7 @@ public class HomeHandler {
             }
         }
 
-        Path path = ModConfigs.getConfigDir().resolve("tpatool_homes.json");
+        Path path = ModConfigs.getSaveDataDir().resolve("tpatools_homes.json");
         if (!Files.exists(path)) {
             return;
         }
@@ -171,6 +228,7 @@ public class HomeHandler {
             if (loadedPublicHomes != null) {
                 publicHomesByOwner.putAll(loadedPublicHomes);
             }
+            fillHomeNames();
             ModConfigs.DebugLog.info("Loaded homes and public homes from {}", path);
         } catch (IOException | RuntimeException e) {
             LOGGER.error("Failed to load homes: {}", e.getMessage());
@@ -178,6 +236,7 @@ public class HomeHandler {
     }
 
     public static void saveHomes() {
+        fillHomeNames();
         Connection conn = DatabaseManager.getConnection();
         if (conn != null) {
             try {
@@ -189,9 +248,9 @@ public class HomeHandler {
                 }
 
                 try (PreparedStatement homeStmt = conn.prepareStatement(
-                             "INSERT INTO player_homes (player_uuid, home_name, dimension, x, y, z, x_rot, y_rot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                             "INSERT INTO player_homes (player_uuid, home_name, dimension, x, y, z, x_rot, y_rot, owner_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
                      PreparedStatement shareStmt = conn.prepareStatement(
-                             "INSERT INTO home_shares (player_uuid, home_name, shared_with) VALUES (?, ?, ?)");
+                             "INSERT INTO home_shares (player_uuid, home_name, shared_with, shared_name) VALUES (?, ?, ?, ?)");
                      PreparedStatement publicStmt = conn.prepareStatement(
                              "INSERT INTO public_homes (player_uuid, player_name, home_name) VALUES (?, ?, ?)")) {
 
@@ -209,12 +268,15 @@ public class HomeHandler {
                             homeStmt.setDouble(6, home.position.z);
                             homeStmt.setFloat(7, home.position.xRot);
                             homeStmt.setFloat(8, home.position.yRot);
+                            homeStmt.setString(9, ModUtils.resolvePlayerName(playerUUID, home.ownerName));
                             homeStmt.addBatch();
 
                             for (UUID sharedWith : home.sharedPlayers) {
                                 shareStmt.setString(1, playerUUID.toString());
                                 shareStmt.setString(2, homeName);
                                 shareStmt.setString(3, sharedWith.toString());
+                                shareStmt.setString(4, ModUtils.resolvePlayerName(sharedWith,
+                                        home.sharedPlayerNames != null ? home.sharedPlayerNames.get(sharedWith) : null));
                                 shareStmt.addBatch();
                             }
                         }
@@ -243,7 +305,7 @@ public class HomeHandler {
         }
 
         try {
-            Path path = ModConfigs.getConfigDir().resolve("tpatool_homes.json");
+            Path path = ModConfigs.getSaveDataDir().resolve("tpatools_homes.json");
             MinecraftServer server = ModConfigs.getServer();
             Map<String, Object> data = new HashMap<>();
             data.put("playerHomes", playerHomes);
@@ -355,13 +417,10 @@ public class HomeHandler {
             for (Map.Entry<String, Map<String, PublicHomeInfo>> ownerEntry : publicHomesByOwner.entrySet()) {
                 String ownerUUIDStr = ownerEntry.getKey();
                 Map<String, PublicHomeInfo> ownerHomes = ownerEntry.getValue();
-
                 UUID ownerUUID = UUID.fromString(ownerUUIDStr);
-                String ownerName = server.services().nameToIdCache().get(ownerUUID)
-                        .map(NameAndId::name).orElse("Unknown");
-
-                for (String homeName : ownerHomes.keySet()) {
-                    builder.suggest(ownerName + ":" + homeName);
+                for (Map.Entry<String, PublicHomeInfo> homeEntry : ownerHomes.entrySet()) {
+                    String ownerName = ModUtils.resolvePlayerName(ownerUUID, homeEntry.getValue().ownerName);
+                    builder.suggest(ownerName + ":" + homeEntry.getKey());
                 }
             }
 
@@ -369,10 +428,9 @@ public class HomeHandler {
             for (Map.Entry<UUID, Map<String, Home>> entry : playerHomes.entrySet()) {
                 UUID ownerUUID = entry.getKey();
                 if (!ownerUUID.equals(player.getUUID())) {
-                    String ownerName = server.services().nameToIdCache().get(ownerUUID)
-                            .map(NameAndId::name).orElse("Unknown");
                     for (Map.Entry<String, Home> homeEntry : entry.getValue().entrySet()) {
                         if (homeEntry.getValue().sharedPlayers.contains(player.getUUID())) {
+                            String ownerName = ModUtils.resolvePlayerName(ownerUUID, homeEntry.getValue().ownerName);
                             builder.suggest(ownerName + ":" + homeEntry.getKey());
                         }
                     }
@@ -417,6 +475,106 @@ public class HomeHandler {
     });
 
 
+    // ==================== 参数解析辅助（支持中文 / 带空格的名字） ====================
+
+    /** 去掉两端空白与可选的双引号 */
+    private static String cleanArg(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        if (s.length() >= 2 && s.startsWith("\"") && s.endsWith("\"")) {
+            s = s.substring(1, s.length() - 1).replace("\\\"", "\"").replace("\\\\", "\\");
+        }
+        return s;
+    }
+
+    private static boolean hasSharedPlayerNamed(Home home, String name) {
+        if (home == null || name == null) {
+            return false;
+        }
+        for (String sharedName : home.sharedPlayerNames.values()) {
+            if (sharedName != null && sharedName.equalsIgnoreCase(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 在线玩家名补全（排除自己），用于 /home share 与 /home invite 的 player 参数。 */
+    private static final SuggestionProvider<CommandSourceStack> ONLINE_PLAYER_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
+        String prefix = builder.getRemaining().toLowerCase();
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (online.getUUID().equals(player.getUUID())) {
+                continue;
+            }
+            String name = online.getName().getString();
+            if (name.toLowerCase().startsWith(prefix)) {
+                builder.suggest(name);
+            }
+        }
+        return builder.buildFuture();
+    });
+
+    /** /home unshare 第一个参数补全：自己的家名 + 在线玩家名 + 已分享过的玩家名（含离线）。 */
+    private static final SuggestionProvider<CommandSourceStack> UNSHARE_FIRST_ARG_SUGGESTIONS = SuggestionHelper.forPlayer((server, player, builder) -> {
+        String remaining = builder.getRemaining().toLowerCase();
+        Set<String> names = new LinkedHashSet<>();
+        Map<String, Home> homes = playerHomes.get(player.getUUID());
+        if (homes != null) {
+            for (Map.Entry<String, Home> entry : homes.entrySet()) {
+                if (entry.getKey().toLowerCase().startsWith(remaining)) {
+                    names.add(entry.getKey());
+                }
+                if (entry.getValue().sharedPlayerNames != null) {
+                    for (String sharedName : entry.getValue().sharedPlayerNames.values()) {
+                        if (sharedName != null && sharedName.toLowerCase().startsWith(remaining)) {
+                            names.add(sharedName);
+                        }
+                    }
+                }
+            }
+        }
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            String name = online.getName().getString();
+            if (name.toLowerCase().startsWith(remaining)) {
+                names.add(name);
+            }
+        }
+        for (String name : names) {
+            builder.suggest(name);
+        }
+        return builder.buildFuture();
+    });
+
+    /** /home rename 的两个参数：优先按“已存在的家名”切分，兼容名字里带空格 */
+    private static String[] splitRenameArgs(String raw, ServerPlayer player) {
+        String s = raw == null ? "" : raw.trim();
+        Map<String, Home> homes = playerHomes.get(player.getUUID());
+        if (homes != null) {
+            for (int split = s.length() - 1; split > 0; split--) {
+                if (s.charAt(split) != ' ') {
+                    continue;
+                }
+                String oldName = cleanArg(s.substring(0, split));
+                String newName = cleanArg(s.substring(split + 1));
+                if (!oldName.isEmpty() && !newName.isEmpty() && homes.containsKey(oldName)) {
+                    return new String[]{oldName, newName};
+                }
+            }
+        }
+        int idx = s.indexOf(' ');
+        if (idx <= 0) {
+            return null;
+        }
+        String oldName = cleanArg(s.substring(0, idx));
+        String newName = cleanArg(s.substring(idx + 1));
+        if (oldName.isEmpty() || newName.isEmpty()) {
+            return null;
+        }
+        return new String[]{oldName, newName};
+    }
+
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
 
         dispatcher.register(
@@ -428,11 +586,11 @@ public class HomeHandler {
                             return 1;
                         })
                         .then(Commands.literal("tp")
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .suggests(ACCESSIBLE_HOME_SUGGESTIONS)
                                         .executes(context -> {
                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                            String homeName = StringArgument.getString(context, "name");
+                                            String homeName = cleanArg(StringArgument.getString(context, "name"));
 
                                             if (!validateHomeAccessible(player, homeName)) {
                                                 return 0;
@@ -442,8 +600,8 @@ public class HomeHandler {
                                             return 1;
                                         })))
                         .then(Commands.literal("set")
-                                .then(Commands.argument("name", StringArgument.string())
-                                        .executes(context -> setHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
+                                .then(Commands.argument("name", StringArgument.greedyString())
+                                        .executes(context -> setHome(context.getSource().getPlayerOrException(), cleanArg(StringArgument.getString(context, "name"))))))
                         .then(Commands.literal("list")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
@@ -459,41 +617,69 @@ public class HomeHandler {
                                                     return 1;
                                                 }))))
                         .then(Commands.literal("remove")
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .suggests(OWN_HOME_SUGGESTIONS)
-                                        .executes(context -> removeHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
+                                        .executes(context -> removeHome(context.getSource().getPlayerOrException(), cleanArg(StringArgument.getString(context, "name"))))))
                         .then(Commands.literal("rename")
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("args", StringArgument.greedyString())
                                         .suggests(OWN_HOME_SUGGESTIONS)
-                                        .then(Commands.argument("newName", StringArgument.string())
-                                                .executes(context -> renameHome(
-                                                        context.getSource().getPlayerOrException(),
-                                                        StringArgument.getString(context, "name"),
-                                                        StringArgument.getString(context, "newName")
-                                                )))))
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            String[] parts = splitRenameArgs(StringArgument.getString(context, "args"), player);
+                                            if (parts == null) {
+                                                player.sendSystemMessage(ModUtils.translateWithFallback(
+                                                        "command.tpatools.arg.usage_home_rename",
+                                                        "Usage: /home rename <old name> <new name>"));
+                                                return 0;
+                                            }
+                                            return renameHome(player, parts[0], parts[1]);
+                                        })))
                         .then(Commands.literal("share")
-                                .then(Commands.argument("name", StringArgument.string())
-                                        .suggests(OWN_HOME_SUGGESTIONS)
-                                        .then(Commands.argument("player", EntityArgument.player())
-                                                .executes(context -> shareHome(
-                                                        context.getSource().getPlayerOrException(),
-                                                        StringArgument.getString(context, "name"),
-                                                        EntityArgument.getPlayer(context, "player")
-                                                )))))
+                                .then(Commands.argument("player", StringArgument.string())
+                                        .suggests(ONLINE_PLAYER_SUGGESTIONS)
+                                        .executes(context -> {
+                                            // 单参数是家名：打开玩家选择器
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            String token = cleanArg(StringArgument.getString(context, "player"));
+                                            Map<String, Home> homes = playerHomes.get(player.getUUID());
+                                            if (homes != null && homes.containsKey(token)) {
+                                                ModChatMenus.HomeMenus.showHomePlayerSelector(player, "share", token, 0);
+                                                return 1;
+                                            }
+                                            player.sendSystemMessage(ModUtils.translateWithFallback(
+                                                    "command.tpatools.arg.usage_home_share",
+                                                    "Usage: /home share <player> <homename>"));
+                                            return 0;
+                                        })
+                                        .then(Commands.argument("homename", StringArgument.greedyString())
+                                                .suggests(OWN_HOME_SUGGESTIONS)
+                                                .executes(context -> {
+                                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                                    String targetName = cleanArg(StringArgument.getString(context, "player"));
+                                                    String homeName = cleanArg(StringArgument.getString(context, "homename"));
+                                                    ServerPlayer target = player.level().getServer().getPlayerList().getPlayerByName(targetName);
+                                                    if (target == null) {
+                                                        player.sendSystemMessage(ModUtils.translateWithFallback(
+                                                                "command.tpatools.arg.player_not_found",
+                                                                "Player %s is not found or not online.", targetName));
+                                                        return 0;
+                                                    }
+                                                    return shareHome(player, homeName, target);
+                                                }))))
                         .then(Commands.literal("public")
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .suggests(NON_PUBLIC_HOME_SUGGESTIONS)
-                                        .executes(context -> setPublicHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
+                                        .executes(context -> setPublicHome(context.getSource().getPlayerOrException(), cleanArg(StringArgument.getString(context, "name"))))))
                         .then(Commands.literal("private")
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .suggests(PUBLIC_HOME_SUGGESTIONS)
-                                        .executes(context -> setPrivateHome(context.getSource().getPlayerOrException(), StringArgument.getString(context, "name")))))
+                                        .executes(context -> setPrivateHome(context.getSource().getPlayerOrException(), cleanArg(StringArgument.getString(context, "name"))))))
                         .then(Commands.literal("otherhome")
                                 .then(Commands.argument("home", StringArgument.greedyString())
                                         .suggests(OTHER_HOME_SUGGESTIONS)
                                         .executes(context -> {
                                             ServerPlayer player = context.getSource().getPlayerOrException();
-                                            String homeArg = StringArgument.getString(context, "home");
+                                            String homeArg = cleanArg(StringArgument.getString(context, "home"));
 
                                             if (!validateOtherHomeExists(player, homeArg)) {
                                                 return 0;
@@ -543,29 +729,80 @@ public class HomeHandler {
                                                             return 1;
                                                         })))))
                         .then(Commands.literal("unshare")
-                                .then(Commands.argument("name", StringArgument.string())
-                                        .suggests(OWN_HOME_SUGGESTIONS)
-                                        .executes(context -> unshareHome(
-                                                context.getSource().getPlayerOrException(),
-                                                StringArgument.getString(context, "name"),
-                                                null
-                                        ))
-                                        .then(Commands.argument("player", StringArgument.string())
-                                                .suggests(PLAYER_NAME_SUGGESTIONS)
-                                                .executes(context -> unshareHome(
-                                                        context.getSource().getPlayerOrException(),
-                                                        StringArgument.getString(context, "name"),
-                                                        StringArgument.getString(context, "player")
-                                                )))))
-                        .then(Commands.literal("invite")
-                                .then(Commands.literal("invite")
-                                        .then(Commands.argument("homename", StringArgument.string())
+                                .then(Commands.argument("player", StringArgument.string())
+                                        .suggests(UNSHARE_FIRST_ARG_SUGGESTIONS)
+                                        .executes(context -> {
+                                            // 单参数：按家名处理，取消该家的全部分享
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            String token = cleanArg(StringArgument.getString(context, "player"));
+                                            return unshareHome(player, token, null);
+                                        })
+                                        .then(Commands.argument("homename", StringArgument.greedyString())
                                                 .suggests(OWN_HOME_SUGGESTIONS)
-                                                .then(Commands.argument("playername", EntityArgument.player())
+                                                .executes(context -> {
+                                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                                    String first = cleanArg(StringArgument.getString(context, "player"));
+                                                    String homeName = cleanArg(StringArgument.getString(context, "homename"));
+                                                    Map<String, Home> homes = playerHomes.get(player.getUUID());
+                                                    String combined = cleanArg(first + " " + homeName);
+                                                    // 兼容带空格的家名：形如 "my home" 时按“取消该家全部共享”处理
+                                                    if (homes != null && homes.containsKey(combined)
+                                                            && (!homes.containsKey(homeName)
+                                                                    || !hasSharedPlayerNamed(homes.get(homeName), first))) {
+                                                        return unshareHome(player, combined, null);
+                                                    }
+                                                    return unshareHome(player, homeName, first);
+                                                })))
+                                // 单家名分支：贪婪参数，支持未加引号的中文/带空格家名（取消全部分享）
+                                .then(Commands.argument("homename", StringArgument.greedyString())
+                                        .suggests(OWN_HOME_SUGGESTIONS)
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            String homeName = cleanArg(StringArgument.getString(context, "homename"));
+                                            return unshareHome(player, homeName, null);
+                                        })))
+                        .then(Commands.literal("invite")
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    ModChatMenus.HomeMenus.showInvitesMenu(player);
+                                    return 1;
+                                })
+                                .then(Commands.literal("requests")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            ModChatMenus.HomeMenus.showInvitesMenu(player);
+                                            return 1;
+                                        }))
+                                .then(Commands.literal("invite")
+                                        .then(Commands.argument("player", StringArgument.string())
+                                                .suggests(ONLINE_PLAYER_SUGGESTIONS)
+                                                .executes(context -> {
+                                                    // 单参数是家名：打开玩家选择器
+                                                    ServerPlayer sender = context.getSource().getPlayerOrException();
+                                                    String token = cleanArg(StringArgument.getString(context, "player"));
+                                                    Map<String, Home> homes = playerHomes.get(sender.getUUID());
+                                                    if (homes != null && homes.containsKey(token)) {
+                                                        ModChatMenus.HomeMenus.showHomePlayerSelector(sender, "invite", token, 0);
+                                                        return 1;
+                                                    }
+                                                    sender.sendSystemMessage(ModUtils.translateWithFallback(
+                                                            "command.tpatools.arg.usage_home_invite",
+                                                            "Usage: /home invite invite <player> <homename>"));
+                                                    return 0;
+                                                })
+                                                .then(Commands.argument("homename", StringArgument.greedyString())
+                                                        .suggests(OWN_HOME_SUGGESTIONS)
                                                         .executes(context -> {
                                                             ServerPlayer sender = context.getSource().getPlayerOrException();
-                                                            ServerPlayer target = EntityArgument.getPlayer(context, "playername");
-                                                            String homeName = StringArgument.getString(context, "homename");
+                                                            String targetName = cleanArg(StringArgument.getString(context, "player"));
+                                                            String homeName = cleanArg(StringArgument.getString(context, "homename"));
+                                                            ServerPlayer target = sender.level().getServer().getPlayerList().getPlayerByName(targetName);
+                                                            if (target == null) {
+                                                                sender.sendSystemMessage(ModUtils.translateWithFallback(
+                                                                        "command.tpatools.arg.player_not_found",
+                                                                        "Player %s is not found or not online.", targetName));
+                                                                return 0;
+                                                            }
                                                             return sendInvite(context.getSource(), sender, target, homeName);
                                                         }))))
                                 .then(Commands.literal("cancel")
@@ -604,19 +841,61 @@ public class HomeHandler {
 
 
         );
+
+        // 快捷代指：/homes 无参打开列表，/homes <家名> 等同于 /home tp <家名>（支持中文/空格）
+        dispatcher.register(
+                Commands.literal("homes")
+                        .requires(ModConfigs.permissionPredicate("home"))
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            ModChatMenus.HomeMenus.showOwnHomesList(player, 0);
+                            return 1;
+                        })
+                        .then(Commands.argument("name", StringArgument.greedyString())
+                                .suggests(ACCESSIBLE_HOME_SUGGESTIONS)
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    String homeName = cleanArg(StringArgument.getString(context, "name"));
+                                    if (!validateHomeAccessible(player, homeName)) {
+                                        return 0;
+                                    }
+                                    TeleportDelayManager.requestTeleport(player, () -> teleportToHome(player, homeName));
+                                    return 1;
+                                }))
+        );
+        dispatcher.register(
+                Commands.literal("sethome")
+                        .requires(ModConfigs.permissionPredicate("home"))
+                        .then(Commands.argument("name", StringArgument.greedyString())
+                                .executes(context -> setHome(context.getSource().getPlayerOrException(), cleanArg(StringArgument.getString(context, "name")))))
+        );
+        dispatcher.register(
+                Commands.literal("delhome")
+                        .requires(ModConfigs.permissionPredicate("home"))
+                        .then(Commands.argument("name", StringArgument.greedyString())
+                                .suggests(OWN_HOME_SUGGESTIONS)
+                                .executes(context -> removeHome(context.getSource().getPlayerOrException(), cleanArg(StringArgument.getString(context, "name")))))
+        );
     }
 
     private static int setHome(ServerPlayer player, String homeName) {
-        Map<String, Home> homes = playerHomes.computeIfAbsent(player.getUUID(), k -> new HashMap<>());
-        if (homes.size() >= ModConfigs.getMaxHomes()) {
+        homeName = cleanArg(homeName);
+        if (homeName.isEmpty()) {
             player.sendSystemMessage(ModUtils.translateWithFallback(
-                    "command.tpatools.home.limit_exceeded", "You have reached the maximum number of homes (%s)!", ModConfigs.getMaxHomes()
+                    "command.tpatools.home.empty_name", "Home name cannot be empty!"
             ));
             return 0;
         }
+        Map<String, Home> homes = playerHomes.computeIfAbsent(player.getUUID(), k -> new HashMap<>());
         if (homes.containsKey(homeName)) {
             player.sendSystemMessage(ModUtils.translateWithFallback(
                     "command.tpatools.home.name_exists", "A home named %s already exists!", homeName
+            ));
+            return 0;
+        }
+        if (homes.size() >= ModConfigs.getMaxHomes()) {
+            player.sendSystemMessage(ModUtils.translateWithFallback(
+                    "command.tpatools.home.limit_exceeded", "You have reached the maximum number of homes (%s)!", ModConfigs.getMaxHomes()
             ));
             return 0;
         }
@@ -625,7 +904,9 @@ public class HomeHandler {
                 player.getX(), player.getY(), player.getZ(),
                 player.getXRot(), player.getYRot(), dimension
         );
-        homes.put(homeName, new Home(position, new ArrayList<>()));
+        Home newHome = new Home(position, new ArrayList<>());
+        newHome.ownerName = player.getName().getString();
+        homes.put(homeName, newHome);
         saveHomes();
         player.sendSystemMessage(ModUtils.translateWithFallback(
                 "command.tpatools.home.set", "Home %s set at your current position.", homeName
@@ -752,7 +1033,7 @@ public class HomeHandler {
             ));
             return 0;
         }
-        home.sharedPlayers.add(target.getUUID());
+        home.addSharedPlayer(target.getUUID(), target.getName().getString());
         saveHomes();
         player.sendSystemMessage(ModUtils.translateWithFallback(
                 "command.tpatools.home.shared", "Home %s shared with %s.", name, target.getName()
@@ -781,7 +1062,7 @@ public class HomeHandler {
                 ));
                 return 0;
             }
-            home.sharedPlayers.clear();
+            home.clearSharedPlayers();
             player.sendSystemMessage(ModUtils.translateWithFallback(
                     "command.tpatools.unshare.all", "Removed sharing of home %s for all players.", homeName
             ));
@@ -789,21 +1070,39 @@ public class HomeHandler {
             return 1;
         } else {
             MinecraftServer server = player.level().getServer();
-            Optional<NameAndId> id = server.services().nameToIdCache().get(targetPlayerName);
-            if (id.isEmpty()) {
+            // 优先使用家园记录里保存的玩家名（支持未在线玩家），其次查询服务器名字缓存
+            UUID targetUUID = null;
+            String resolvedName = targetPlayerName;
+            if (home.sharedPlayerNames != null) {
+                for (Map.Entry<UUID, String> entry : home.sharedPlayerNames.entrySet()) {
+                    if (entry.getValue() != null && entry.getValue().equalsIgnoreCase(targetPlayerName)) {
+                        targetUUID = entry.getKey();
+                        resolvedName = entry.getValue();
+                        break;
+                    }
+                }
+            }
+            if (targetUUID == null) {
+                Optional<NameAndId> id = server.services().nameToIdCache().get(targetPlayerName);
+                if (id.isPresent()) {
+                    targetUUID = id.get().id();
+                    resolvedName = id.get().name();
+                }
+            }
+            if (targetUUID == null) {
                 player.sendSystemMessage(ModUtils.translateWithFallback(
                         "command.tpatools.unshare.player_not_found", "Player %s not found!", targetPlayerName
                 ));
                 return 0;
             }
-            UUID targetUUID = id.get().id();
             if (!home.sharedPlayers.contains(targetUUID)) {
                 player.sendSystemMessage(ModUtils.translateWithFallback(
                         "command.tpatools.unshare.no_share", "Home %s is not shared with %s!", homeName, targetPlayerName
                 ));
                 return 0;
             }
-            home.sharedPlayers.remove(targetUUID);
+            home.removeSharedPlayer(targetUUID);
+            targetPlayerName = resolvedName;
             player.sendSystemMessage(ModUtils.translateWithFallback(
                     "command.tpatools.unshare.player", "Removed sharing of home %s with %s.", homeName, targetPlayerName
             ));
@@ -965,6 +1264,12 @@ public class HomeHandler {
             source.sendFailure(ModUtils.translateWithFallback("command.tpatools.home.invite.self", "You cannot invite yourself!"));
             return 0;
         }
+        if (ModUtils.isCarpetFakePlayer(target) && !ModConfigs.isFakePlayerActionAllowed(sender)) {
+            source.sendFailure(ModUtils.translateWithFallback(
+                    "command.tpatools.fakeplayer.no_permission",
+                    "You do not have permission to teleport Carpet fake players."));
+            return 0;
+        }
 
         String cooldownKey = sender.getUUID() + ":" + target.getUUID();
         long currentTime = System.currentTimeMillis();
@@ -1003,12 +1308,19 @@ public class HomeHandler {
 
         inviteCooldowns.put(cooldownKey, currentTime);
 
+        // Carpet 模组假人：自动接受邀请
+        if (ModUtils.isCarpetFakePlayer(target)) {
+            ModConfigs.DebugLog.info("Carpet fake player {} auto-accepted home invite '{}' from {}",
+                    target.getName().getString(), homeName, sender.getName().getString());
+            return acceptInvite(target.createCommandSourceStack(), target, sender);
+        }
+
         MutableComponent senderMsg = Component.literal("")
                 .append(ModUtils.translateWithFallback("command.tpatools.home.invite.send_success", "An invitation to visit the home '%s' has been sent to %s.", target.getName().getString(), homeName)
                         .withStyle(ChatFormatting.GRAY))
-                .append(ModChatMenus.createButton(
-                        " [取消]",
-                        "取消此邀请",
+                .append(ModChatMenus.createI18nButton(
+                        "menu.tpatools.home.button.cancel_invite",
+                        "menu.tpatools.home.hover.cancel_invite",
                         "/home invite cancel " + target.getName().getString(),
                         ChatFormatting.RED,
                         true

@@ -2,6 +2,8 @@ package com.kicobicn.TPATools.Commands;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.kicobicn.TPATools.config.ModConfigs;
 import com.kicobicn.TPATools.database.DatabaseManager;
@@ -34,13 +36,14 @@ import java.util.*;
 public class RTPHandler {
     private static final Logger LOGGER = LogManager.getLogger("TPAtools");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String JSON_FILE = "tpatool_rtp_cooldowns.json";
+    private static final String JSON_FILE = "tpatools_rtp_cooldowns.json";
 
     /** 粗扫步长：先每 4 格采样一次表面，再在命中区间内逐格细查 */
     private static final int COARSE_STEP = 4;
 
     // 冷却时间管理
     private static final Map<UUID, Long> rtpCooldowns = new HashMap<>();
+    private static final Map<UUID, String> rtpCooldownNames = new HashMap<>();
     private static final Random random = new Random();
 
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
@@ -70,14 +73,18 @@ public class RTPHandler {
     // ==================== 冷却持久化 ====================
     public static void loadCooldowns() {
         rtpCooldowns.clear();
+        rtpCooldownNames.clear();
 
         Connection conn = DatabaseManager.getConnection();
         if (conn != null) {
             try (PreparedStatement stmt = conn.prepareStatement("SELECT * FROM rtp_cooldowns");
                  ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    rtpCooldowns.put(UUID.fromString(rs.getString("player_uuid")), rs.getLong("last_used"));
+                    UUID uuid = UUID.fromString(rs.getString("player_uuid"));
+                    rtpCooldowns.put(uuid, rs.getLong("last_used"));
+                    rtpCooldownNames.put(uuid, rs.getString("player_name"));
                 }
+                fillCooldownNames();
                 ModConfigs.DebugLog.info("Loaded RTP cooldowns from MySQL");
                 return;
             } catch (SQLException e) {
@@ -86,17 +93,31 @@ public class RTPHandler {
             }
         }
 
-        Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+        Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
         if (!Files.exists(path)) {
             return;
         }
         try {
             String json = Files.readString(path);
-            Map<UUID, Long> loaded = GSON.fromJson(json, new TypeToken<Map<UUID, Long>>() {}.getType());
-            if (loaded != null) {
-                rtpCooldowns.putAll(loaded);
-                ModConfigs.DebugLog.info("Loaded RTP cooldowns from {}", path);
+            JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
+            if (obj.has("cooldowns")) {
+                Map<UUID, Long> loaded = GSON.fromJson(obj.get("cooldowns"), new TypeToken<Map<UUID, Long>>() {}.getType());
+                if (loaded != null) {
+                    rtpCooldowns.putAll(loaded);
+                }
+                Map<UUID, String> names = GSON.fromJson(obj.get("playerNames"), new TypeToken<Map<UUID, String>>() {}.getType());
+                if (names != null) {
+                    rtpCooldownNames.putAll(names);
+                }
+            } else {
+                // 旧格式：{ uuid: lastUsed }
+                Map<UUID, Long> loaded = GSON.fromJson(json, new TypeToken<Map<UUID, Long>>() {}.getType());
+                if (loaded != null) {
+                    rtpCooldowns.putAll(loaded);
+                }
             }
+            fillCooldownNames();
+            ModConfigs.DebugLog.info("Loaded RTP cooldowns from {}", path);
         } catch (IOException | RuntimeException e) {
             LOGGER.error("Failed to load RTP cooldowns: {}", e.getMessage());
         }
@@ -110,10 +131,11 @@ public class RTPHandler {
                     clear.executeUpdate();
                 }
                 try (PreparedStatement stmt = conn.prepareStatement(
-                        "REPLACE INTO rtp_cooldowns (player_uuid, last_used) VALUES (?, ?)")) {
+                        "REPLACE INTO rtp_cooldowns (player_uuid, last_used, player_name) VALUES (?, ?, ?)")) {
                     for (Map.Entry<UUID, Long> entry : rtpCooldowns.entrySet()) {
                         stmt.setString(1, entry.getKey().toString());
                         stmt.setLong(2, entry.getValue());
+                        stmt.setString(3, ModUtils.resolvePlayerName(entry.getKey(), rtpCooldownNames.get(entry.getKey())));
                         stmt.addBatch();
                     }
                     stmt.executeBatch();
@@ -126,7 +148,11 @@ public class RTPHandler {
         }
 
         try {
-            Files.writeString(ModConfigs.getConfigDir().resolve(JSON_FILE), GSON.toJson(rtpCooldowns));
+            fillCooldownNames();
+            JsonObject obj = new JsonObject();
+            obj.add("cooldowns", GSON.toJsonTree(rtpCooldowns));
+            obj.add("playerNames", GSON.toJsonTree(rtpCooldownNames));
+            Files.writeString(ModConfigs.getSaveDataDir().resolve(JSON_FILE), GSON.toJson(obj));
         } catch (IOException e) {
             LOGGER.error("Failed to save RTP cooldowns: {}", e.getMessage());
         }
@@ -293,12 +319,20 @@ public class RTPHandler {
 
     private static void setCooldown(UUID playerUUID) {
         rtpCooldowns.put(playerUUID, System.currentTimeMillis());
+        rtpCooldownNames.put(playerUUID, ModUtils.resolvePlayerName(playerUUID, rtpCooldownNames.get(playerUUID)));
         saveCooldowns();
+    }
+
+    private static void fillCooldownNames() {
+        for (UUID uuid : rtpCooldowns.keySet()) {
+            rtpCooldownNames.put(uuid, ModUtils.resolvePlayerName(uuid, rtpCooldownNames.get(uuid)));
+        }
     }
 
     /** 清除冷却时间（用于调试或重置） */
     public static void clearCooldown(UUID playerUUID) {
         rtpCooldowns.remove(playerUUID);
+        rtpCooldownNames.remove(playerUUID);
         saveCooldowns();
     }
 

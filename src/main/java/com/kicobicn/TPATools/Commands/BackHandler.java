@@ -37,11 +37,13 @@ import java.util.UUID;
 public class BackHandler {
     private static final Logger LOGGER = LogManager.getLogger("TPAtools");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String JSON_FILE = "tpatool_back.json";
+    private static final String JSON_FILE = "tpatools_back.json";
 
     private static final Map<UUID, PlayerPosition> previousPositions = new HashMap<>();
 
     public static class PlayerPosition {
+        /** 玩家名快照，随位置一起保存（解决离线时 UUID 无法转玩家名的问题）。 */
+        public String playerName;
         public Identifier dimension;
         public final double x, y, z;
         public final float yRot, xRot;
@@ -62,6 +64,12 @@ public class BackHandler {
         }
     }
 
+    private static void fillPlayerNames() {
+        for (Map.Entry<UUID, PlayerPosition> entry : previousPositions.entrySet()) {
+            entry.getValue().playerName = ModUtils.resolvePlayerName(entry.getKey(), entry.getValue().playerName);
+        }
+    }
+
     // ==================== 持久化 ====================
     public static void loadBackPositions() {
         previousPositions.clear();
@@ -71,13 +79,15 @@ public class BackHandler {
             try (Statement stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery("SELECT * FROM player_back")) {
                 while (rs.next()) {
-                    previousPositions.put(
-                            UUID.fromString(rs.getString("player_uuid")),
-                            new PlayerPosition(
-                                    ModUtils.parseIdentifier(rs.getString("dimension")),
-                                    rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"),
-                                    rs.getFloat("y_rot"), rs.getFloat("x_rot")));
+                    UUID uuid = UUID.fromString(rs.getString("player_uuid"));
+                    PlayerPosition pos = new PlayerPosition(
+                            ModUtils.parseIdentifier(rs.getString("dimension")),
+                            rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"),
+                            rs.getFloat("y_rot"), rs.getFloat("x_rot"));
+                    pos.playerName = rs.getString("player_name");
+                    previousPositions.put(uuid, pos);
                 }
+                fillPlayerNames();
                 ModConfigs.DebugLog.info("Loaded /back positions from MySQL");
                 return;
             } catch (SQLException e) {
@@ -86,7 +96,7 @@ public class BackHandler {
             }
         }
 
-        Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+        Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
         if (!Files.exists(path)) {
             return;
         }
@@ -96,6 +106,7 @@ public class BackHandler {
                     json, new TypeToken<Map<UUID, PlayerPosition>>() {}.getType());
             if (loaded != null) {
                 previousPositions.putAll(loaded);
+                fillPlayerNames();
                 ModConfigs.DebugLog.info("Loaded /back positions from {}", path);
             }
         } catch (IOException | RuntimeException e) {
@@ -111,7 +122,7 @@ public class BackHandler {
                     clear.execute("DELETE FROM player_back");
                 }
                 try (PreparedStatement stmt = conn.prepareStatement(
-                        "INSERT INTO player_back (player_uuid, dimension, x, y, z, x_rot, y_rot) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                        "INSERT INTO player_back (player_uuid, dimension, x, y, z, x_rot, y_rot, player_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
                     for (Map.Entry<UUID, PlayerPosition> entry : previousPositions.entrySet()) {
                         PlayerPosition pos = entry.getValue();
                         stmt.setString(1, entry.getKey().toString());
@@ -121,6 +132,7 @@ public class BackHandler {
                         stmt.setDouble(5, pos.z);
                         stmt.setFloat(6, pos.xRot);
                         stmt.setFloat(7, pos.yRot);
+                        stmt.setString(8, ModUtils.resolvePlayerName(entry.getKey(), pos.playerName));
                         stmt.addBatch();
                     }
                     stmt.executeBatch();
@@ -134,7 +146,8 @@ public class BackHandler {
         }
 
         try {
-            Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+            fillPlayerNames();
+            Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
             Files.writeString(path, GSON.toJson(previousPositions));
             ModConfigs.DebugLog.info("Saved /back positions to {}", path);
         } catch (IOException e) {
@@ -168,11 +181,13 @@ public class BackHandler {
     }
 
     public static void recordPosition(ServerPlayer player) {
-        previousPositions.put(player.getUUID(), new PlayerPosition(
+        PlayerPosition recorded = new PlayerPosition(
                 player.level(),
                 player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot()
-        ));
+        );
+        recorded.playerName = player.getName().getString();
+        previousPositions.put(player.getUUID(), recorded);
         saveBackPositions();
         ModConfigs.DebugLog.log("Recorded position for {}: dimension={}, x={}, y={}, z={}",
                 player.getName().getString(), player.level().dimension().identifier(),

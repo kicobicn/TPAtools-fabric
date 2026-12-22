@@ -3,6 +3,9 @@ package com.kicobicn.TPATools.Commands;
 import com.google.common.reflect.TypeToken;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.kicobicn.TPATools.chat.ModChatMenus;
 import com.kicobicn.TPATools.config.ModConfigs;
 import com.kicobicn.TPATools.database.DatabaseManager;
 import com.kicobicn.TPATools.util.ModUtils;
@@ -16,6 +19,7 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -35,11 +39,13 @@ public class TPAHandler {
     private static final Map<UUID, Long> cooldowns = new HashMap<>();
     private static final Map<UUID, Boolean> toggleStates = new HashMap<>();
     private static final Map<UUID, Set<UUID>> lockedPlayers = new HashMap<>();
+    /** 出现在开关 / 锁定记录里的玩家名快照（UUID → 名字）。 */
+    private static final Map<UUID, String> playerNames = new HashMap<>();
     private static final Logger LOGGER = LogManager.getLogger("TPAtools");
     public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String PERMISSIONS_FILE = "tpatool.json";
-    private static final String TOGGLES_FILE = "tpatool_toggles.json";
-    private static final String LOCKS_FILE = "tpatool_locks.json";
+    private static final String PERMISSIONS_FILE = "tpatools.json";
+    private static final String TOGGLES_FILE = "tpatools_toggles.json";
+    private static final String LOCKS_FILE = "tpatools_locks.json";
 
     public static class TPARequest {
         public final ServerPlayer sender;
@@ -129,23 +135,41 @@ public class TPAHandler {
             try (PreparedStatement stmt = conn.prepareStatement("SELECT * FROM toggle_states");
                  ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    toggleStates.put(UUID.fromString(rs.getString("player_uuid")), rs.getBoolean("enabled"));
+                    UUID uuid = UUID.fromString(rs.getString("player_uuid"));
+                    toggleStates.put(uuid, rs.getBoolean("enabled"));
+                    playerNames.put(uuid, rs.getString("player_name"));
                 }
+                fillToggleNames();
                 ModConfigs.DebugLog.info("Loaded toggle states from MySQL");
             } catch (SQLException e) {
                 LOGGER.error("Failed to load toggle states from MySQL: {}", e.getMessage());
             }
         } else {
-            Path path = ModConfigs.getConfigDir().resolve(TOGGLES_FILE);
+            Path path = ModConfigs.getSaveDataDir().resolve(TOGGLES_FILE);
             if (Files.exists(path)) {
                 try {
                     String jsonContent = Files.readString(path);
-                    Map<UUID, Boolean> loadedToggles = GSON.fromJson(
-                            jsonContent, new TypeToken<Map<UUID, Boolean>>() {}.getType());
-                    if (loadedToggles != null) {
-                        toggleStates.putAll(loadedToggles);
-                        ModConfigs.DebugLog.info("Loaded toggle states from {}", path);
+                    JsonObject obj = JsonParser.parseString(jsonContent).getAsJsonObject();
+                    if (obj.has("toggles")) {
+                        Map<UUID, Boolean> loadedToggles = GSON.fromJson(
+                                obj.get("toggles"), new TypeToken<Map<UUID, Boolean>>() {}.getType());
+                        if (loadedToggles != null) {
+                            toggleStates.putAll(loadedToggles);
+                        }
+                        Map<UUID, String> names = GSON.fromJson(
+                                obj.get("playerNames"), new TypeToken<Map<UUID, String>>() {}.getType());
+                        if (names != null) {
+                            playerNames.putAll(names);
+                        }
+                    } else {
+                        Map<UUID, Boolean> loadedToggles = GSON.fromJson(
+                                jsonContent, new TypeToken<Map<UUID, Boolean>>() {}.getType());
+                        if (loadedToggles != null) {
+                            toggleStates.putAll(loadedToggles);
+                        }
                     }
+                    fillToggleNames();
+                    ModConfigs.DebugLog.info("Loaded toggle states from {}", path);
                 } catch (IOException | RuntimeException e) {
                     LOGGER.error("Failed to load toggle states: {}", e.getMessage());
                 }
@@ -158,10 +182,11 @@ public class TPAHandler {
         Connection conn = DatabaseManager.getConnection();
         if (conn != null) {
             try (PreparedStatement stmt = conn.prepareStatement(
-                    "REPLACE INTO toggle_states (player_uuid, enabled) VALUES (?, ?)")) {
+                    "REPLACE INTO toggle_states (player_uuid, enabled, player_name) VALUES (?, ?, ?)")) {
                 for (Map.Entry<UUID, Boolean> entry : toggleStates.entrySet()) {
                     stmt.setString(1, entry.getKey().toString());
                     stmt.setBoolean(2, entry.getValue());
+                    stmt.setString(3, ModUtils.resolvePlayerName(entry.getKey(), playerNames.get(entry.getKey())));
                     stmt.addBatch();
                 }
                 stmt.executeBatch();
@@ -174,8 +199,16 @@ public class TPAHandler {
         }
 
         try {
-            Path path = ModConfigs.getConfigDir().resolve(TOGGLES_FILE);
-            Files.writeString(path, GSON.toJson(toggleStates));
+            Path path = ModConfigs.getSaveDataDir().resolve(TOGGLES_FILE);
+            fillToggleNames();
+            Map<UUID, String> names = new HashMap<>();
+            for (UUID uuid : toggleStates.keySet()) {
+                names.put(uuid, playerNames.get(uuid));
+            }
+            JsonObject obj = new JsonObject();
+            obj.add("toggles", GSON.toJsonTree(toggleStates));
+            obj.add("playerNames", GSON.toJsonTree(names));
+            Files.writeString(path, GSON.toJson(obj));
             ModConfigs.DebugLog.info("Saved toggle states to {}", path);
         } catch (IOException e) {
             LOGGER.error("Failed to save toggle states: {}", e.getMessage());
@@ -194,22 +227,40 @@ public class TPAHandler {
                     UUID playerUUID = UUID.fromString(rs.getString("player_uuid"));
                     UUID lockedUUID = UUID.fromString(rs.getString("locked_uuid"));
                     lockedPlayers.computeIfAbsent(playerUUID, k -> new HashSet<>()).add(lockedUUID);
+                    playerNames.put(playerUUID, rs.getString("player_name"));
+                    playerNames.put(lockedUUID, rs.getString("locked_name"));
                 }
+                fillLockNames();
                 ModConfigs.DebugLog.info("Loaded locked players from MySQL");
             } catch (SQLException e) {
                 LOGGER.error("Failed to load locked players from MySQL: {}", e.getMessage());
             }
         } else {
-            Path path = ModConfigs.getConfigDir().resolve(LOCKS_FILE);
+            Path path = ModConfigs.getSaveDataDir().resolve(LOCKS_FILE);
             if (Files.exists(path)) {
                 try {
                     String jsonContent = Files.readString(path);
-                    Map<UUID, Set<UUID>> loadedLocks = GSON.fromJson(
-                            jsonContent, new TypeToken<Map<UUID, Set<UUID>>>() {}.getType());
-                    if (loadedLocks != null) {
-                        lockedPlayers.putAll(loadedLocks);
-                        ModConfigs.DebugLog.info("Loaded locked players from {}", path);
+                    JsonObject obj = JsonParser.parseString(jsonContent).getAsJsonObject();
+                    if (obj.has("locks")) {
+                        Map<UUID, Set<UUID>> loadedLocks = GSON.fromJson(
+                                obj.get("locks"), new TypeToken<Map<UUID, Set<UUID>>>() {}.getType());
+                        if (loadedLocks != null) {
+                            lockedPlayers.putAll(loadedLocks);
+                        }
+                        Map<UUID, String> names = GSON.fromJson(
+                                obj.get("playerNames"), new TypeToken<Map<UUID, String>>() {}.getType());
+                        if (names != null) {
+                            playerNames.putAll(names);
+                        }
+                    } else {
+                        Map<UUID, Set<UUID>> loadedLocks = GSON.fromJson(
+                                jsonContent, new TypeToken<Map<UUID, Set<UUID>>>() {}.getType());
+                        if (loadedLocks != null) {
+                            lockedPlayers.putAll(loadedLocks);
+                        }
                     }
+                    fillLockNames();
+                    ModConfigs.DebugLog.info("Loaded locked players from {}", path);
                 } catch (IOException | RuntimeException e) {
                     LOGGER.error("Failed to load locked players: {}", e.getMessage());
                 }
@@ -226,12 +277,14 @@ public class TPAHandler {
                     clear.executeUpdate();
                 }
                 try (PreparedStatement stmt = conn.prepareStatement(
-                        "INSERT INTO locked_players (player_uuid, locked_uuid) VALUES (?, ?)")) {
+                        "INSERT INTO locked_players (player_uuid, locked_uuid, player_name, locked_name) VALUES (?, ?, ?, ?)")) {
                     for (Map.Entry<UUID, Set<UUID>> entry : lockedPlayers.entrySet()) {
                         UUID playerUUID = entry.getKey();
                         for (UUID lockedUUID : entry.getValue()) {
                             stmt.setString(1, playerUUID.toString());
                             stmt.setString(2, lockedUUID.toString());
+                            stmt.setString(3, ModUtils.resolvePlayerName(playerUUID, playerNames.get(playerUUID)));
+                            stmt.setString(4, ModUtils.resolvePlayerName(lockedUUID, playerNames.get(lockedUUID)));
                             stmt.addBatch();
                         }
                     }
@@ -246,11 +299,30 @@ public class TPAHandler {
         }
 
         try {
-            Path path = ModConfigs.getConfigDir().resolve(LOCKS_FILE);
-            Files.writeString(path, GSON.toJson(lockedPlayers));
+            Path path = ModConfigs.getSaveDataDir().resolve(LOCKS_FILE);
+            fillLockNames();
+            JsonObject obj = new JsonObject();
+            obj.add("locks", GSON.toJsonTree(lockedPlayers));
+            obj.add("playerNames", GSON.toJsonTree(playerNames));
+            Files.writeString(path, GSON.toJson(obj));
             ModConfigs.DebugLog.info("Saved locked players to {}", path);
         } catch (IOException e) {
             LOGGER.error("Failed to save locked players: {}", e.getMessage());
+        }
+    }
+
+    private static void fillToggleNames() {
+        for (UUID uuid : toggleStates.keySet()) {
+            playerNames.put(uuid, ModUtils.resolvePlayerName(uuid, playerNames.get(uuid)));
+        }
+    }
+
+    private static void fillLockNames() {
+        for (Map.Entry<UUID, Set<UUID>> entry : lockedPlayers.entrySet()) {
+            playerNames.put(entry.getKey(), ModUtils.resolvePlayerName(entry.getKey(), playerNames.get(entry.getKey())));
+            for (UUID target : entry.getValue()) {
+                playerNames.put(target, ModUtils.resolvePlayerName(target, playerNames.get(target)));
+            }
         }
     }
 
@@ -258,6 +330,11 @@ public class TPAHandler {
         dispatcher.register(
                 Commands.literal("tpa")
                         .requires(ModConfigs.permissionPredicate("tpa"))
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            ModChatMenus.showTPAPlayerMenu(player, 0);
+                            return 1;
+                        })
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(context -> {
                                     try {
@@ -295,6 +372,24 @@ public class TPAHandler {
                                         return 0;
                                     }
                                 }))
+        );
+
+        dispatcher.register(
+                Commands.literal("tpar")
+                        .requires(ModConfigs.permissionPredicate("tpa"))
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            ModChatMenus.showTPAMenu(player);
+                            return 1;
+                        })
+                        .then(Commands.literal("page")
+                                .then(Commands.argument("page", IntegerArgument.integer(0))
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            int page = IntegerArgument.getInteger(context, "page");
+                                            ModChatMenus.showTPAMenu(player, page);
+                                            return 1;
+                                        })))
         );
 
         dispatcher.register(
@@ -385,11 +480,52 @@ public class TPAHandler {
                                     }
                                 }))
         );
+
+        // 快捷代指：/tpay = /tpaccept，/tpan = /tpadeny
+        dispatcher.register(
+                Commands.literal("tpay")
+                        .requires(ModConfigs.permissionPredicate("tpa"))
+                        .executes(context -> acceptTPARequest(context.getSource().getPlayerOrException(), null))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(context -> {
+                                    try {
+                                        ServerPlayer sender = EntityArgument.getPlayer(context, "player");
+                                        return acceptTPARequest(context.getSource().getPlayerOrException(), sender);
+                                    } catch (CommandSyntaxException e) {
+                                        ModConfigs.DebugLog.error("Failed to parse /tpay: {}", e.getMessage());
+                                        context.getSource().sendFailure(Component.literal("Invalid player name."));
+                                        return 0;
+                                    }
+                                }))
+        );
+
+        dispatcher.register(
+                Commands.literal("tpan")
+                        .requires(ModConfigs.permissionPredicate("tpa"))
+                        .executes(context -> denyTPARequest(context.getSource().getPlayerOrException(), null))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(context -> {
+                                    try {
+                                        ServerPlayer sender = EntityArgument.getPlayer(context, "player");
+                                        return denyTPARequest(context.getSource().getPlayerOrException(), sender);
+                                    } catch (CommandSyntaxException e) {
+                                        ModConfigs.DebugLog.error("Failed to parse /tpan: {}", e.getMessage());
+                                        context.getSource().sendFailure(Component.literal("Invalid player name."));
+                                        return 0;
+                                    }
+                                }))
+        );
     }
 
     private static int sendTPARequest(ServerPlayer sender, ServerPlayer target, boolean isTPHere) {
         if (sender == target) {
             sender.sendSystemMessage(translateWithFallback("command.tpatools.tpa.self", "You cannot teleport to yourself!"));
+            return 0;
+        }
+        if (ModUtils.isCarpetFakePlayer(target) && !ModConfigs.isFakePlayerActionAllowed(sender)) {
+            sender.sendSystemMessage(translateWithFallback(
+                    "command.tpatools.fakeplayer.no_permission",
+                    "You do not have permission to teleport Carpet fake players."));
             return 0;
         }
 
@@ -423,11 +559,22 @@ public class TPAHandler {
         TPARequest request = new TPARequest(sender, target, isTPHere);
         requests.computeIfAbsent(target.getUUID(), k -> new ArrayList<>()).add(request);
 
+        // Carpet 模组假人：自动接取传送请求
+        if (ModUtils.isCarpetFakePlayer(target)) {
+            ModConfigs.DebugLog.info("Carpet fake player {} auto-accepted {} request from {}",
+                    target.getName().getString(), isTPHere ? "TPAHere" : "TPA", sender.getName().getString());
+            return acceptTPARequest(target, sender);
+        }
+
         String senderName = sender.getName().getString();
-        MutableComponent acceptText = Component.literal("[" + ModUtils.translations.getOrDefault("command.tpatools.tpa.accept", "Accept") + " " + senderName + "]")
+        MutableComponent acceptText = Component.literal("[")
+                .append(ModUtils.translateWithFallback("command.tpatools.tpa.accept", "Accept"))
+                .append(Component.literal(" " + senderName + "]"))
                 .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/tpaccept " + senderName))
                         .withColor(ChatFormatting.GREEN));
-        MutableComponent denyText = Component.literal("[" + ModUtils.translations.getOrDefault("command.tpatools.tpa.deny", "Deny") + " " + senderName + "]")
+        MutableComponent denyText = Component.literal("[")
+                .append(ModUtils.translateWithFallback("command.tpatools.tpa.deny", "Deny"))
+                .append(Component.literal(" " + senderName + "]"))
                 .withStyle(style -> style.withClickEvent(new ClickEvent.RunCommand("/tpadeny " + senderName))
                         .withColor(ChatFormatting.RED));
         MutableComponent message = translateWithFallback(
@@ -596,10 +743,19 @@ public class TPAHandler {
         }
     }
 
+    /** 当前是否接收 TPA 请求（玩家通过 /tpatoggle 关闭时返回 false）。 */
+    public static boolean isTPAReceivingEnabled(ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        return !toggleStates.getOrDefault(player.getUUID(), false);
+    }
+
     private static int toggleTPA(ServerPlayer player) {
         boolean currentState = toggleStates.getOrDefault(player.getUUID(), false);
         boolean newState = !currentState;
         toggleStates.put(player.getUUID(), newState);
+        playerNames.put(player.getUUID(), player.getName().getString());
         saveToggleStates();
         player.sendSystemMessage(translateWithFallback(
                 "command.tpatools.tpa.toggle_" + (newState ? "on" : "off"),
@@ -620,6 +776,8 @@ public class TPAHandler {
             return 0;
         }
         locked.add(target.getUUID());
+        playerNames.put(player.getUUID(), player.getName().getString());
+        playerNames.put(target.getUUID(), target.getName().getString());
         saveLockedPlayers();
         player.sendSystemMessage(translateWithFallback("command.tpatools.tpa.locked_player", "Locked TPA requests from %s.", target.getName()));
         ModConfigs.DebugLog.info("Player {} locked TPA from {}", player.getName().getString(), target.getName().getString());
@@ -637,6 +795,8 @@ public class TPAHandler {
             return 0;
         }
         locked.remove(target.getUUID());
+        playerNames.put(player.getUUID(), player.getName().getString());
+        playerNames.put(target.getUUID(), target.getName().getString());
         if (locked.isEmpty()) {
             lockedPlayers.remove(player.getUUID());
         }

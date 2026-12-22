@@ -36,9 +36,15 @@ import java.util.UUID;
 public class GraveHandler {
     private static final Logger LOGGER = LogManager.getLogger("TPAtools");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String JSON_FILE = "tpatool_graves.json";
+    private static final String JSON_FILE = "tpatools_graves.json";
 
     private static final Map<UUID, BackHandler.PlayerPosition> gravePositions = new HashMap<>();
+
+    private static void fillPlayerNames() {
+        for (Map.Entry<UUID, BackHandler.PlayerPosition> entry : gravePositions.entrySet()) {
+            entry.getValue().playerName = ModUtils.resolvePlayerName(entry.getKey(), entry.getValue().playerName);
+        }
+    }
 
     // 加载死亡位置
     public static void loadGraves() {
@@ -50,11 +56,14 @@ public class GraveHandler {
                  ResultSet rs = stmt.executeQuery("SELECT * FROM player_graves")) {
                 while (rs.next()) {
                     UUID uuid = UUID.fromString(rs.getString("player_uuid"));
-                    gravePositions.put(uuid, new BackHandler.PlayerPosition(
+                    BackHandler.PlayerPosition pos = new BackHandler.PlayerPosition(
                             ModUtils.parseIdentifier(rs.getString("dimension")),
                             rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"),
-                            rs.getFloat("y_rot"), rs.getFloat("x_rot")));
+                            rs.getFloat("y_rot"), rs.getFloat("x_rot"));
+                    pos.playerName = rs.getString("player_name");
+                    gravePositions.put(uuid, pos);
                 }
+                fillPlayerNames();
                 ModConfigs.DebugLog.info("Loaded graves from MySQL");
                 return;
             } catch (SQLException e) {
@@ -63,7 +72,7 @@ public class GraveHandler {
             }
         }
 
-        Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+        Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
         if (!Files.exists(path)) {
             return;
         }
@@ -73,6 +82,7 @@ public class GraveHandler {
                     jsonContent, new TypeToken<Map<UUID, BackHandler.PlayerPosition>>() {}.getType());
             if (loadedGraves != null) {
                 gravePositions.putAll(loadedGraves);
+                fillPlayerNames();
                 ModConfigs.DebugLog.info("Loaded graves from {}", path);
             }
         } catch (IOException | RuntimeException e) {
@@ -89,7 +99,7 @@ public class GraveHandler {
                     clear.execute("DELETE FROM player_graves");
                 }
                 try (PreparedStatement stmt = conn.prepareStatement(
-                        "INSERT INTO player_graves (player_uuid, dimension, x, y, z, x_rot, y_rot) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                        "INSERT INTO player_graves (player_uuid, dimension, x, y, z, x_rot, y_rot, player_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
                     for (Map.Entry<UUID, BackHandler.PlayerPosition> entry : gravePositions.entrySet()) {
                         BackHandler.PlayerPosition position = entry.getValue();
                         stmt.setString(1, entry.getKey().toString());
@@ -99,6 +109,7 @@ public class GraveHandler {
                         stmt.setDouble(5, position.z);
                         stmt.setFloat(6, position.xRot);
                         stmt.setFloat(7, position.yRot);
+                        stmt.setString(8, ModUtils.resolvePlayerName(entry.getKey(), position.playerName));
                         stmt.addBatch();
                     }
                     stmt.executeBatch();
@@ -112,7 +123,8 @@ public class GraveHandler {
         }
 
         try {
-            Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+            fillPlayerNames();
+            Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
             Files.writeString(path, GSON.toJson(gravePositions));
             ModConfigs.DebugLog.info("Saved graves to {}", path);
         } catch (IOException e) {
@@ -148,11 +160,13 @@ public class GraveHandler {
 
     // 玩家死亡时记录位置
     public static void onPlayerDeath(ServerPlayer player) {
-        gravePositions.put(player.getUUID(), new BackHandler.PlayerPosition(
+        BackHandler.PlayerPosition grave = new BackHandler.PlayerPosition(
                 player.level(),
                 player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot()
-        ));
+        );
+        grave.playerName = player.getName().getString();
+        gravePositions.put(player.getUUID(), grave);
         saveGraves();
         ModConfigs.DebugLog.info("Recorded grave for {} at dimension={}, x={}, y={}, z={}",
                 player.getName().getString(), player.level().dimension().identifier(),

@@ -1,8 +1,10 @@
 package com.kicobicn.TPATools.chat;
 
 import com.kicobicn.TPATools.Commands.HomeHandler;
+import com.kicobicn.TPATools.Commands.TPAHandler;
 import com.kicobicn.TPATools.Commands.WarpHandler;
 import com.kicobicn.TPATools.config.ModConfigs;
+import com.kicobicn.TPATools.gui.ChestMenus;
 import com.kicobicn.TPATools.util.ModUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -17,7 +19,55 @@ public class ModChatMenus {
 
     public static class HomeMenus {
 
+        public static void showInvitesMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openInvitesMenu(player, 0);
+                return;
+            }
+            List<HomeHandler.InviteRequest> invites = HomeHandler.getPendingInvites(player);
+            MutableComponent menu = Component.literal("");
+            menu.append(Component.literal("====== TPATools - Home/invite ======\n")
+                            .withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.home.title.invites",
+                            "        - Pending Home Invitations -\n")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("\n"));
+
+            if (invites.isEmpty()) {
+                menu.append(ModUtils.translateWithFallback("menu.tpatools.home.invite_empty",
+                                "No pending home invitations.")
+                        .withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal("\n"));
+            } else {
+                for (HomeHandler.InviteRequest invite : invites) {
+                    menu.append(ModUtils.translateWithFallback("command.tpatools.home.invite.receive_info",
+                                    "%s invites you to visit their home '%s'.", invite.senderName, invite.homeName)
+                            .withStyle(ChatFormatting.GRAY))
+                            .append(Component.literal(" "))
+                            .append(createI18nButton("menu.tpatools.home.button.accept",
+                                    "menu.tpatools.home.hover.accept",
+                                    "/home invite accept " + invite.senderName,
+                                    ChatFormatting.GREEN,
+                                    true))
+                            .append(Component.literal(" "))
+                            .append(createI18nButton("menu.tpatools.home.button.deny",
+                                    "menu.tpatools.home.hover.deny",
+                                    "/home invite deny " + invite.senderName,
+                                    ChatFormatting.RED,
+                                    true))
+                            .append(Component.literal("\n"));
+                }
+            }
+            menu.append(Component.literal("=============================\n")
+                    .withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(menu);
+        }
+
         public static void showHomeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openHomeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -67,7 +117,108 @@ public class ModChatMenus {
             player.sendSystemMessage(menu);
         }
 
+        /**
+         * 玩家选择器（聊天栏形式）：列出可操作玩家，点击后执行完整指令。
+         * 箱子样式下转发给箱子菜单的玩家选择器。
+         */
+        public static void showHomePlayerSelector(ServerPlayer player, String action, String homeName, int page) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openHomePlayerSelector(player, action, homeName, page);
+                return;
+            }
+            Map<String, HomeHandler.Home> homes = HomeHandler.playerHomes.get(player.getUUID());
+            if (homes == null || !homes.containsKey(homeName)) {
+                player.sendSystemMessage(ModUtils.translateWithFallback(
+                        "command.tpatools.home.not_found", "Home %s not found!", homeName));
+                return;
+            }
+            HomeHandler.Home home = homes.get(homeName);
+            MinecraftServer server = player.level().getServer();
+
+            MutableComponent menu = Component.literal("");
+            String titleKey = switch (action) {
+                case "share" -> "menu.tpatools.chest.title.select_share_player";
+                case "invite" -> "menu.tpatools.chest.title.select_invite_player";
+                default -> "menu.tpatools.chest.title.select_unshare_player";
+            };
+            String titleFallback = switch (action) {
+                case "share" -> "Select a Player to Share With";
+                case "invite" -> "Select a Player to Invite";
+                default -> "Select a Player to Unshare";
+            };
+            menu.append(Component.literal("====== TPATools - " + action + " ======\n")
+                            .withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback(titleKey, titleFallback)
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("\n"));
+
+            if ("unshare".equals(action)) {
+                for (UUID uuid : home.sharedPlayers) {
+                    String storedName = home.sharedPlayerNames != null ? home.sharedPlayerNames.get(uuid) : null;
+                    String name = ModUtils.resolvePlayerName(uuid, storedName);
+                    Component lore = ModUtils.translateWithFallback("menu.tpatools.chest.lore.select_unshare",
+                            "Left click: Revoke %s's access to '%s'", name, homeName);
+                    menu.append(createI18nButton("menu.tpatools.home.button.revoke_player_share",
+                                    "menu.tpatools.home.hover.revoke_player_share",
+                                    "/home unshare " + ModUtils.quoteCommandArgument(name)
+                                            + " " + ModUtils.quoteCommandArgument(homeName),
+                                    ChatFormatting.YELLOW,
+                                    true,
+                                    name))
+                            .append(Component.literal(" "))
+                            .append(lore)
+                            .append(Component.literal("\n"));
+                }
+                if (home.sharedPlayers.isEmpty()) {
+                    menu.append(ModUtils.translateWithFallback("menu.tpatools.chest.no_players",
+                                    "No selectable players.")
+                            .withStyle(ChatFormatting.GRAY))
+                            .append(Component.literal("\n"));
+                }
+            } else {
+                int shown = 0;
+                for (ServerPlayer target : server.getPlayerList().getPlayers()) {
+                    if (target.getUUID().equals(player.getUUID())) {
+                        continue;
+                    }
+                    if ("share".equals(action) && home.sharedPlayers.contains(target.getUUID())) {
+                        continue;
+                    }
+                    String name = target.getName().getString();
+                    Component lore = "share".equals(action)
+                            ? ModUtils.translateWithFallback("menu.tpatools.chest.lore.select_share",
+                                    "Left click: Share home '%s' with %s", homeName, name)
+                            : ModUtils.translateWithFallback("menu.tpatools.chest.lore.select_invite",
+                                    "Left click: Invite %s to visit '%s'", name, homeName);
+                    String cmd = ("share".equals(action) ? "/home share " : "/home invite invite ")
+                            + ModUtils.quoteCommandArgument(name) + " " + ModUtils.quoteCommandArgument(homeName);
+                    menu.append(createButton(Component.literal("[" + name + "]").withStyle(ChatFormatting.AQUA),
+                                    lore,
+                                    cmd,
+                                    ChatFormatting.AQUA,
+                                    true))
+                            .append(Component.literal(" "))
+                            .append(lore)
+                            .append(Component.literal("\n"));
+                    shown++;
+                }
+                if (shown == 0) {
+                    menu.append(ModUtils.translateWithFallback("menu.tpatools.chest.no_players",
+                                    "No selectable players.")
+                            .withStyle(ChatFormatting.GRAY))
+                            .append(Component.literal("\n"));
+                }
+            }
+            menu.append(Component.literal("=============================\n")
+                    .withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(menu);
+        }
+
         public static void showOwnHomesList(ServerPlayer player, int page) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openOwnHomesList(player, page);
+                return;
+            }
             Map<String, HomeHandler.Home> homes = HomeHandler.playerHomes.get(player.getUUID());
             if (homes == null || homes.isEmpty()) {
                 player.sendSystemMessage(ModUtils.translateWithFallback(
@@ -139,18 +290,18 @@ public class ModChatMenus {
                                 int sharedCount = home.sharedPlayers.size();
                                 buttons.append(createI18nButtonWithHoverArgs("menu.tpatools.home.button.share",
                                                 "menu.tpatools.home.hover.share",
-                                                "/home share " + homeName + " ",
+                                                "/home share " + ModUtils.quoteCommandArgument(homeName),
                                                 ChatFormatting.AQUA,
-                                                false,
+                                                true,
                                                 new Object[]{sharedCount},
                                                 new Object[]{sharedCount}))
                                         .append(Component.literal(" "));
 
                                 buttons.append(createI18nButton("menu.tpatools.home.button.invite",
                                                 "menu.tpatools.home.hover.invite",
-                                                "/home invite invite " + homeName + " ",
+                                                "/home invite invite " + ModUtils.quoteCommandArgument(homeName),
                                                 ChatFormatting.LIGHT_PURPLE,
-                                                false))
+                                                true))
                                         .append(Component.literal(" "));
 
                                 buttons.append(createI18nButton("menu.tpatools.home.button.delete",
@@ -190,6 +341,10 @@ public class ModChatMenus {
         }
 
         public static void showSharedOutList(ServerPlayer player, int page) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openSharedOutList(player, page);
+                return;
+            }
             Map<String, HomeHandler.Home> homes = HomeHandler.playerHomes.get(player.getUUID());
             if (homes == null || homes.isEmpty()) {
                 player.sendSystemMessage(ModUtils.translateWithFallback(
@@ -244,30 +399,39 @@ public class ModChatMenus {
                 MinecraftServer server = player.level().getServer();
 
                 for (UUID uuid : home.sharedPlayers) {
-                    ServerPlayer online = server.getPlayerList().getPlayer(uuid);
-                    String name = (online != null)
-                            ? online.getName().getString()
-                            : uuid.toString().substring(0, 8); // 兜底，不再依赖 ProfileCache
-                    sharedPlayerNames.add(name);
+                    String storedName = home.sharedPlayerNames != null ? home.sharedPlayerNames.get(uuid) : null;
+                    sharedPlayerNames.add(ModUtils.resolvePlayerName(uuid, storedName));
                 }
 
-                menu.append(Component.literal("  已分享给：" + String.join(" ", sharedPlayerNames) + "\n")
+                menu.append(ModUtils.translateWithFallback("menu.tpatools.home.list.shared_with",
+                                "  Shared with: %s\n", String.join(" ", sharedPlayerNames))
                         .withStyle(ChatFormatting.GRAY));
+
+                // 每个分享玩家一个“取消分享”按钮（直接执行完整指令，支持离线玩家名）
+                if (!home.sharedPlayers.isEmpty()) {
+                    MutableComponent revokeRow = Component.literal("  ");
+                    for (int idx = 0; idx < home.sharedPlayers.size(); idx++) {
+                        String sharedName = sharedPlayerNames.get(idx);
+                        String cmd = "/home unshare " + ModUtils.quoteCommandArgument(sharedName)
+                                + " " + ModUtils.quoteCommandArgument(homeName);
+                        revokeRow.append(createI18nButton("menu.tpatools.home.button.revoke_player_share",
+                                        "menu.tpatools.home.hover.revoke_player_share",
+                                        cmd,
+                                        ChatFormatting.YELLOW,
+                                        true,
+                                        sharedName))
+                                .append(Component.literal(" "));
+                    }
+                    menu.append(revokeRow).append(Component.literal("\n"));
+                }
 
                 // 按钮行
                 MutableComponent buttons = Component.literal("  ");
                 buttons.append(createI18nButton("menu.tpatools.home.button.cancelallshare",
                                 "menu.tpatools.home.hover.cancelallshare",
-                                "/home unshare " + homeName,
+                                "/home unshare " + ModUtils.quoteCommandArgument(homeName),
                                 ChatFormatting.RED,
                                 true))
-                        .append(Component.literal(" "));
-
-                buttons.append(createI18nButton("menu.tpatools.home.button.cancelplayershare",
-                                "menu.tpatools.home.hover.cancelplayershare",
-                                "/home unshare " + homeName + " ",
-                                ChatFormatting.YELLOW,
-                                false))
                         .append(Component.literal("\n\n"));
 
                 menu.append(buttons);
@@ -301,6 +465,10 @@ public class ModChatMenus {
         }
 
         public static void showPublicHomesList(ServerPlayer player, int page) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openPublicHomesList(player, page);
+                return;
+            }
             List<HomeHandler.PublicHomeInfo> entries = new ArrayList<>();
             Set<String> seen = new HashSet<>();
 
@@ -308,7 +476,8 @@ public class ModChatMenus {
             for (Map<String, HomeHandler.PublicHomeInfo> ownerHomes : HomeHandler.publicHomesByOwner.values()) {
                 for (HomeHandler.PublicHomeInfo info : ownerHomes.values()) {
                     if (seen.add(info.ownerUUID + ":" + info.homeName)) {
-                        entries.add(info);
+                        entries.add(new HomeHandler.PublicHomeInfo(info.ownerUUID,
+                                ModUtils.resolvePlayerName(info.ownerUUID, info.ownerName), info.homeName));
                     }
                 }
             }
@@ -320,15 +489,12 @@ public class ModChatMenus {
                 if (ownerUUID.equals(player.getUUID())) {
                     continue;
                 }
-                ServerPlayer onlineOwner = server.getPlayerList().getPlayer(ownerUUID);
-                String ownerName = onlineOwner != null
-                        ? onlineOwner.getName().getString()
-                        : ownerUUID.toString().substring(0, 8);
                 for (Map.Entry<String, HomeHandler.Home> homeEntry : ownerEntry.getValue().entrySet()) {
                     if (!homeEntry.getValue().sharedPlayers.contains(player.getUUID())) {
                         continue;
                     }
                     if (seen.add(ownerUUID + ":" + homeEntry.getKey())) {
+                        String ownerName = ModUtils.resolvePlayerName(ownerUUID, homeEntry.getValue().ownerName);
                         entries.add(new HomeHandler.PublicHomeInfo(ownerUUID, ownerName, homeEntry.getKey()));
                     }
                 }
@@ -362,7 +528,8 @@ public class ModChatMenus {
                 }
                 HomeHandler.Home home = ownerHomes.get(info.homeName);
 
-                menu.append(Component.literal("- " + info.homeName + "，拥有者 " + info.ownerName + "\n")
+                menu.append(ModUtils.translateWithFallback("menu.tpatools.home.list.public_entry",
+                                "- %s (owner: %s)\n", info.homeName, info.ownerName)
                         .withStyle(ChatFormatting.WHITE));
 
                 String position = String.format("%s (x=%.2f, y=%.2f, z=%.2f)",
@@ -406,6 +573,10 @@ public class ModChatMenus {
         }
 
         public static void showSharedInList(ServerPlayer player, int page) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openSharedInList(player, page);
+                return;
+            }
             List<HomeHandler.Home> sharedHomes = new ArrayList<>();
             List<String> ownerNames = new ArrayList<>();
             Set<UUID> ownerUUIDsToResolve = new LinkedHashSet<>();
@@ -428,14 +599,17 @@ public class ModChatMenus {
             MinecraftServer server = player.level().getServer();
             Map<UUID, String> nameCache = new HashMap<>();
             for (UUID uuid : ownerUUIDsToResolve) {
-                ServerPlayer online = server.getPlayerList().getPlayer(uuid);
-                if (online != null) {
-                    nameCache.put(uuid, online.getName().getString());
-                } else {
-                    // ⚠️ 26.1 兜底：不再依赖 getProfileCache()
-                    // 如果你找到了正确的 cache API，替换下面这行
-                    nameCache.put(uuid, uuid.toString().substring(0, 8));
+                Map<String, HomeHandler.Home> ownerHomes = HomeHandler.playerHomes.get(uuid);
+                String storedOwnerName = null;
+                if (ownerHomes != null) {
+                    for (HomeHandler.Home h : ownerHomes.values()) {
+                        if (h.ownerName != null) {
+                            storedOwnerName = h.ownerName;
+                            break;
+                        }
+                    }
                 }
+                nameCache.put(uuid, ModUtils.resolvePlayerName(uuid, storedOwnerName));
             }
 
 // ✅ 组装结果
@@ -474,7 +648,8 @@ public class ModChatMenus {
                 String ownerName = parts[0];
                 String homeName = parts[1];
 
-                menu.append(Component.literal("- " + homeName + " ,拥有者:" + ownerName + "\n")
+                menu.append(ModUtils.translateWithFallback("menu.tpatools.home.list.shared_in_entry",
+                                "- %s (owner: %s)\n", homeName, ownerName)
                         .withStyle(ChatFormatting.WHITE));
 
                 String position = String.format("%s (x=%.2f, y=%.2f, z=%.2f)",
@@ -523,6 +698,14 @@ public class ModChatMenus {
     public static class ConfigMenus {
 
         public static void showSettingsMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openSettingsMenu(player);
+                return;
+            }
+            showSettingsMenuChat(player);
+        }
+
+        public static void showSettingsMenuChat(ServerPlayer player) {
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -533,7 +716,6 @@ public class ModChatMenus {
                     .append(Component.literal("\n"));
 
             // 按钮
-
             if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())) {
                 menu.append(createI18nButton("menu.tpatools.config.button.configmenu",
                                 "menu.tpatools.config.hover.configmenu",
@@ -562,491 +744,329 @@ public class ModChatMenus {
             player.sendSystemMessage(menu);
         }
 
-        public static void showConfigsMenu(ServerPlayer player) {
-            MutableComponent menu = Component.literal("");
+        private static MutableComponent sectionTitle(String key, String fallback) {
+            return Component.literal("")
+                    .append(Component.literal("▌ ").withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback(key, fallback).withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal("\n"));
+        }
 
-            // 标题
+        private static MutableComponent onOff(boolean value) {
+            return ModUtils.translateWithFallback(
+                    value ? "menu.tpatools.config.value.enabled" : "menu.tpatools.config.value.disabled",
+                    value ? "Enabled" : "Disabled");
+        }
+
+        public static void showConfigsMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openConfigsMenu(player);
+                return;
+            }
+            MutableComponent menu = Component.literal("");
             menu.append(Component.literal("====== TPATools - setting ======\n")
                             .withStyle(ChatFormatting.GOLD))
-                    .append(ModUtils.translateWithFallback("menu.tpatools.config.branch.setlanguage", "- Set Language (setlanguage)\n")
-                            .withStyle(ChatFormatting.WHITE));
-
-            ChatFormatting langColor = "zh_cn".equals(ModConfigs.getDefaultLanguage()) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_1",
-                            "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage zh_cn",
-                            langColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            langColor = "en_us".equals(ModConfigs.getDefaultLanguage()) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_2",
-                            "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage en_us",
-                            langColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            langColor = "fr_fr".equals(ModConfigs.getDefaultLanguage()) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_3",
-                            "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage fr_fr",
-                            langColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            langColor = "es_es".equals(ModConfigs.getDefaultLanguage()) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_4",
-                            "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage es_es",
-                            langColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            langColor = "pt_br".equals(ModConfigs.getDefaultLanguage()) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_5",
-                            "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage pt_br",
-                            langColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            langColor = "zh_cn_cute".equals(ModConfigs.getDefaultLanguage()) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_6",
-                            "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage zh_cn_cute",
-                            langColor,
-                            true))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.title.main", "TPATools Control Panel")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("\n"))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.overview.tip",
+                            "Click an item to open its settings. The current value is shown on the button.")
+                            .withStyle(ChatFormatting.GRAY))
                     .append(Component.literal("\n"));
 
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.setmaxhome", "- Set Maximum Number of Homes (setmaxhome)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            int maxHomes = ModConfigs.getMaxHomes();
-            ChatFormatting color2 = maxHomes == 2 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxhome_2",
-                            "menu.tpatools.config.hover.setmaxhome",
-                            "/tpatools configs setmaxhome 2",
-                            color2,
-                            true))
+            menu.append(sectionTitle("menu.tpatools.config.category.basic", "Basic"));
+            menu.append(createI18nButton("menu.tpatools.config.button.setlanguage_overview",
+                            "menu.tpatools.config.hover.setlanguage",
+                            "/tpatools configs setlanguage", ChatFormatting.AQUA, true,
+                            ModConfigs.getDefaultLanguage()))
                     .append(Component.literal(" "));
-
-            color2 = maxHomes == 3 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxhome_3",
-                            "menu.tpatools.config.hover.setmaxhome",
-                            "/tpatools configs setmaxhome 3",
-                            color2,
-                            true))
+            menu.append(createI18nButton("menu.tpatools.config.button.needop_overview",
+                            "menu.tpatools.config.hover.needop_menu",
+                            "/tpatools configs needop", ChatFormatting.AQUA, true))
                     .append(Component.literal(" "));
-
-            color2 = maxHomes == 5 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxhome_5",
-                            "menu.tpatools.config.hover.setmaxhome",
-                            "/tpatools configs setmaxhome 5",
-                            color2,
-                            true))
+            menu.append(createI18nButton("menu.tpatools.config.button.enable_overview",
+                            "menu.tpatools.config.hover.enable_menu",
+                            "/tpatools configs enable", ChatFormatting.AQUA, true))
                     .append(Component.literal(" "));
-
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxhome",
-                            "menu.tpatools.config.hover.setmaxhome",
-                            "/tpatools configs setmaxhome ",
-                            ChatFormatting.AQUA,
-                            false))
+            menu.append(createI18nButton("menu.tpatools.config.button.menustyle_overview",
+                            "menu.tpatools.config.hover.menustyle",
+                            "/tpatools configs menustyle", ChatFormatting.AQUA, true,
+                            ModConfigs.getMenuStyle()))
+                    .append(Component.literal(" "));
+            menu.append(createI18nButton("menu.tpatools.config.button.fakeplayer_overview",
+                            "menu.tpatools.config.hover.fakeplayerpermission",
+                            "/tpatools configs fakeplayerpermission", ChatFormatting.AQUA, true,
+                            ModConfigs.getFakePlayerPermission()))
+                    .append(Component.literal(" "));
+            menu.append(createI18nButton("menu.tpatools.config.button.fakeplayerwhitelist_overview",
+                            "menu.tpatools.config.hover.fakeplayerwhitelist",
+                            "/tpatools configs fakeplayerwhitelist", ChatFormatting.AQUA, true,
+                            ModConfigs.getFakePlayerWhitelist().size()))
+                    .append(Component.literal(" "));
+            menu.append(createI18nButton("menu.tpatools.config.button.debug_overview",
+                            "menu.tpatools.config.hover.debugvalue",
+                            "/tpatools debug", ChatFormatting.AQUA, true,
+                            onOff(ModConfigs.isDebugEnabled())))
                     .append(Component.literal("\n"));
 
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.needop", "- Configure Whether Specific Commands Require OP (needop)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            ChatFormatting tpaColor = ModConfigs.commandPermissions.getOrDefault("tpa", false) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.needop_tpa",
-                            "menu.tpatools.config.hover.needop_tpa",
-                            "/tpatools configs needop tpa " + (!ModConfigs.commandPermissions.getOrDefault("tpa", false)),
-                            tpaColor,
-                            true))
+            menu.append(sectionTitle("menu.tpatools.config.category.teleport", "Teleport & Cooldowns"));
+            menu.append(createI18nButton("menu.tpatools.config.button.tpacdtime_overview",
+                            "menu.tpatools.config.hover.tpacdtime",
+                            "/tpatools configs tpacdtime", ChatFormatting.WHITE, true,
+                            ModConfigs.getCooldownTime() / 1000))
                     .append(Component.literal(" "));
-
-            ChatFormatting homeColor = ModConfigs.commandPermissions.getOrDefault("home", false) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.needop_home",
-                            "menu.tpatools.config.hover.needop_home",
-                            "/tpatools configs needop home " + (!ModConfigs.commandPermissions.getOrDefault("home", false)),
-                            homeColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            ChatFormatting graveColor = ModConfigs.commandPermissions.getOrDefault("grave", false) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.needop_grave",
-                            "menu.tpatools.config.hover.needop_grave",
-                            "/tpatools configs needop grave " + (!ModConfigs.commandPermissions.getOrDefault("grave", false)),
-                            graveColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            ChatFormatting backColor = ModConfigs.commandPermissions.getOrDefault("back", false) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.needop_back",
-                            "menu.tpatools.config.hover.needop_back",
-                            "/tpatools configs needop back " + (!ModConfigs.commandPermissions.getOrDefault("back", false)),
-                            backColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            ChatFormatting warpColor = ModConfigs.commandPermissions.getOrDefault("warp", false) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.needop_warp",
-                            "menu.tpatools.config.hover.needop_warp",
-                            "/tpatools configs needop warp " + (!ModConfigs.commandPermissions.getOrDefault("warp", false)),
-                            warpColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            ChatFormatting rtpColor = ModConfigs.commandPermissions.getOrDefault("rtp", false) ?
-                    ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.needop_rtp",
-                            "menu.tpatools.config.hover.needop_rtp",
-                            "/tpatools configs needop rtp " + (!ModConfigs.commandPermissions.getOrDefault("rtp", false)),
-                            rtpColor,
-                            true))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.tpawaittime", "- TPA Timeout Duration (tpawaittime)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            int waitTime = ModConfigs.getWaitSeconds();
-            ChatFormatting waitColor = waitTime == 30 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.tpawaittime_30",
+            menu.append(createI18nButton("menu.tpatools.config.button.tpawaittime_overview",
                             "menu.tpatools.config.hover.tpawaittime",
-                            "/tpatools configs tpawaittime 30",
-                            waitColor,
-                            true))
+                            "/tpatools configs tpawaittime", ChatFormatting.WHITE, true,
+                            ModConfigs.getWaitSeconds()))
                     .append(Component.literal(" "));
-
-            waitColor = waitTime == 60 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.tpawaittime_60",
-                            "menu.tpatools.config.hover.tpawaittime",
-                            "/tpatools configs tpawaittime 60",
-                            waitColor,
-                            true))
+            menu.append(createI18nButton("menu.tpatools.config.button.teleportneedtime_overview",
+                            "menu.tpatools.config.hover.teleportneedtime",
+                            "/tpatools configs teleportneedtime", ChatFormatting.WHITE, true,
+                            onOff(ModConfigs.isTeleportNeedTime())))
                     .append(Component.literal(" "));
-
-            menu.append(createI18nButton("menu.tpatools.config.button.tpawaittime",
-                            "menu.tpatools.config.hover.tpawaittime",
-                            "/tpatools configs tpawaittime ",
-                            ChatFormatting.AQUA,
-                            false))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.tpacdtime", "- TPA Cooldown Duration (tpacdtime)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            int cdTime = (int) (ModConfigs.getCooldownTime() / 1000);
-            ChatFormatting cdColor = cdTime == 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.tpacdtime_0",
-                            "menu.tpatools.config.hover.tpacdtime",
-                            "/tpatools configs tpacdtime 0",
-                            cdColor,
-                            true))
+            menu.append(createI18nButton("menu.tpatools.config.button.teleportdelaytime_overview",
+                            "menu.tpatools.config.hover.teleportdelaytime",
+                            "/tpatools configs teleportdelaytime", ChatFormatting.WHITE, true,
+                            ModConfigs.getTeleportDelayTime()))
                     .append(Component.literal(" "));
-
-            cdColor = cdTime == 10 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.tpacdtime_10",
-                            "menu.tpatools.config.hover.tpacdtime",
-                            "/tpatools configs tpacdtime 10",
-                            cdColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            cdColor = cdTime == 30 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.tpacdtime_30",
-                            "menu.tpatools.config.hover.tpacdtime",
-                            "/tpatools configs tpacdtime 30",
-                            cdColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            menu.append(createI18nButton("menu.tpatools.config.button.tpacdtime",
-                            "menu.tpatools.config.hover.tpacdtime",
-                            "/tpatools configs tpacdtime ",
-                            ChatFormatting.AQUA,
-                            false))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.homeinvitecdtime", "- Home Invite Cooldown Duration (homeinvitecdtime)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            int homeInviteCDTime = ModConfigs.getHomeInviteCooldown();
-            ChatFormatting homeCDColor = homeInviteCDTime == 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinvitecdtime_0",
-                            "menu.tpatools.config.hover.homeinvitecdtime",
-                            "/tpatools configs homeinvitecdtime 0",
-                            homeCDColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            homeCDColor = homeInviteCDTime == 10 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinvitecdtime_10",
-                            "menu.tpatools.config.hover.homeinvitecdtime",
-                            "/tpatools configs homeinvitecdtime 10",
-                            homeCDColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            homeCDColor = homeInviteCDTime == 30 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinvitecdtime_30",
-                            "menu.tpatools.config.hover.homeinvitecdtime",
-                            "/tpatools configs homeinvitecdtime 30",
-                            homeCDColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinvitecdtime",
-                            "menu.tpatools.config.hover.homeinvitecdtime",
-                            "/tpatools configs homeinvitecdtime ",
-                            ChatFormatting.AQUA,
-                            false))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.homeinviteovertime", "- Home Invite Timeout Duration (homeinviteovertime)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            int homeInviteOverTime = ModConfigs.getHomeInviteTimeout();
-            ChatFormatting homeOTColor = homeInviteOverTime == 30 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinviteovertime_30",
-                            "menu.tpatools.config.hover.homeinviteovertime",
-                            "/tpatools configs homeinviteovertime 30",
-                            homeOTColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            homeOTColor = homeInviteOverTime == 60 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinviteovertime_60",
-                            "menu.tpatools.config.hover.homeinviteovertime",
-                            "/tpatools configs homeinviteovertime 60",
-                            homeOTColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            homeOTColor = homeInviteOverTime == 120 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinviteovertime_120",
-                            "menu.tpatools.config.hover.homeinviteovertime",
-                            "/tpatools configs homeinviteovertime 120",
-                            homeOTColor,
-                            true))
-                    .append(Component.literal(" "));
-
-            menu.append(createI18nButton("menu.tpatools.config.button.homeinviteovertime",
-                            "menu.tpatools.config.hover.homeinviteovertime",
-                            "/tpatools configs homeinviteovertime ",
-                            ChatFormatting.AQUA,
-                            false))
-                    .append(Component.literal("\n"));
-
-            // 骑乘实体传送设置
-            boolean allowRideTeleport = ModConfigs.isAllowTeleportRideEntity();
-            ChatFormatting rideColor = allowRideTeleport ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.branch.allowteleportrideentity",
-                            "menu.tpatools.config.hover.allowteleportrideentity",
-                            "/tpatools configs allowteleportrideentity",
-                            ChatFormatting.WHITE,
-                            true))
-                    .append(createI18nButton(allowRideTeleport ? "menu.tpatools.config.button.allowteleportrideentity_true" : "menu.tpatools.config.button.allowteleportrideentity_false",
-                            "menu.tpatools.config.hover.allowteleportrideentity",
-                            "/tpatools configs allowteleportrideentity " + (!allowRideTeleport),
-                            rideColor,
-                            true))
-                    .append(Component.literal("\n"));
-
-            boolean safeTeleport = ModConfigs.isSafeTeleport();
-            ChatFormatting safeTeleportColor = safeTeleport ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.branch.safeteleport",
+            menu.append(createI18nButton("menu.tpatools.config.button.safeteleport_overview",
                             "menu.tpatools.config.hover.safeteleport",
-                            "/tpatools configs safeteleport " + (!safeTeleport),
-                            ChatFormatting.WHITE,
-                            true))
-                    .append(createI18nButton(safeTeleport ? "menu.tpatools.config.button.safeteleport_true" : "menu.tpatools.config.button.safeteleport_false",
-                            "menu.tpatools.config.hover.safeteleport",
-                            "/tpatools configs safeteleport " + (!safeTeleport),
-                            safeTeleportColor,
-                            true))
+                            "/tpatools configs safeteleport", ChatFormatting.WHITE, true,
+                            onOff(ModConfigs.isSafeTeleport())))
+                    .append(Component.literal(" "));
+            menu.append(createI18nButton("menu.tpatools.config.button.allowteleportrideentity_overview",
+                            "menu.tpatools.config.hover.allowteleportrideentity",
+                            "/tpatools configs allowteleportrideentity", ChatFormatting.WHITE, true,
+                            onOff(ModConfigs.isAllowTeleportRideEntity())))
                     .append(Component.literal("\n"));
 
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.rtpscope", "- RTP Scope (rtpscope)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            int rtpScope = ModConfigs.getRtpScope();
-            ChatFormatting rtpScopeColor = rtpScope == 10000 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpscope_10000",
-                            "menu.tpatools.config.hover.rtpscope",
-                            "/tpatools configs rtpscope 10000",
-                            rtpScopeColor,
-                            true))
+            menu.append(sectionTitle("menu.tpatools.config.category.home", "Homes"));
+            menu.append(createI18nButton("menu.tpatools.config.button.setmaxhome_overview",
+                            "menu.tpatools.config.hover.setmaxhome",
+                            "/tpatools configs setmaxhome", ChatFormatting.WHITE, true,
+                            ModConfigs.getMaxHomes()))
                     .append(Component.literal(" "));
-            rtpScopeColor = rtpScope == 20000 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpscope_20000",
-                            "menu.tpatools.config.hover.rtpscope",
-                            "/tpatools configs rtpscope 20000",
-                            rtpScopeColor,
-                            true))
+            menu.append(createI18nButton("menu.tpatools.config.button.homeinvitecdtime_overview",
+                            "menu.tpatools.config.hover.homeinvitecdtime",
+                            "/tpatools configs homeinvitecdtime", ChatFormatting.WHITE, true,
+                            ModConfigs.getHomeInviteCooldown()))
                     .append(Component.literal(" "));
-            rtpScopeColor = rtpScope == 50000 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpscope_50000",
-                            "menu.tpatools.config.hover.rtpscope",
-                            "/tpatools configs rtpscope 50000",
-                            rtpScopeColor,
-                            true))
-                    .append(Component.literal(" "));
-            rtpScopeColor = rtpScope == 100000 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpscope_100000",
-                            "menu.tpatools.config.hover.rtpscope",
-                            "/tpatools configs rtpscope 100000",
-                            rtpScopeColor,
-                            true))
-                    .append(Component.literal(" "));
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpscope_custom",
-                            "menu.tpatools.config.hover.rtpscope",
-                            "/tpatools configs rtpscope ",
-                            ChatFormatting.AQUA,
-                            false))
+            menu.append(createI18nButton("menu.tpatools.config.button.homeinviteovertime_overview",
+                            "menu.tpatools.config.hover.homeinviteovertime",
+                            "/tpatools configs homeinviteovertime", ChatFormatting.WHITE, true,
+                            ModConfigs.getHomeInviteTimeout()))
                     .append(Component.literal("\n"));
 
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.rtpcdtime", "- RTP Cooldown Time (rtpcdtime)\n")
-                    .withStyle(ChatFormatting.WHITE));
+            menu.append(sectionTitle("menu.tpatools.config.category.warp", "Warps"));
+            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_overview",
+                            "menu.tpatools.config.hover.setmaxwarpcount",
+                            "/tpatools configs setmaxwarpcount", ChatFormatting.WHITE, true,
+                            ModConfigs.getMaxWarpCount()))
+                    .append(Component.literal("\n"));
 
-            int rtpcdtime = ModConfigs.getRtpCooldownTime();
-            ChatFormatting rtpcdtimeColor = rtpcdtime == 30 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpcdtime_30",
+            menu.append(sectionTitle("menu.tpatools.config.category.rtp", "Random Teleport"));
+            menu.append(createI18nButton("menu.tpatools.config.button.rtpscope_overview",
+                            "menu.tpatools.config.hover.rtpscope",
+                            "/tpatools configs rtpscope", ChatFormatting.WHITE, true,
+                            ModConfigs.getRtpScope()))
+                    .append(Component.literal(" "));
+            menu.append(createI18nButton("menu.tpatools.config.button.rtpcdtime_overview",
                             "menu.tpatools.config.hover.rtpcdtime",
-                            "/tpatools configs rtpcdtime 30",
-                            rtpcdtimeColor,
-                            true))
-                    .append(Component.literal(" "));
-            rtpcdtimeColor = rtpcdtime == 60 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpcdtime_60",
-                            "menu.tpatools.config.hover.rtpcdtime",
-                            "/tpatools configs rtpcdtime 60",
-                            rtpcdtimeColor,
-                            true))
-                    .append(Component.literal(" "));
-            rtpcdtimeColor = rtpcdtime == 120 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpcdtime_120",
-                            "menu.tpatools.config.hover.rtpcdtime",
-                            "/tpatools configs rtpcdtime 120",
-                            rtpcdtimeColor,
-                            true))
-                    .append(Component.literal(" "));
-            menu.append(createI18nButton("menu.tpatools.config.button.rtpcdtime_custom",
-                            "menu.tpatools.config.hover.rtpcdtime",
-                            "/tpatools configs rtpcdtime ",
-                            ChatFormatting.AQUA,
-                            false))
+                            "/tpatools configs rtpcdtime", ChatFormatting.WHITE, true,
+                            ModConfigs.getRtpCooldownTime()))
                     .append(Component.literal("\n"));
 
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.setmaxwarpcount", "- Max Warp Count set (setmaxwarpcount)\n")
-                    .withStyle(ChatFormatting.WHITE));
-            int maxwarpcount = ModConfigs.getMaxWarpCount();
-            ChatFormatting maxwarpcountColor = maxwarpcount == 1 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_1",
-                            "menu.tpatools.config.hover.setmaxwarpcount",
-                            "/tpatools configs setmaxwarpcount 1",
-                            maxwarpcountColor,
-                            true))
-                    .append(Component.literal(" "));
-            maxwarpcountColor = maxwarpcount == 2 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_2",
-                            "menu.tpatools.config.hover.setmaxwarpcount",
-                            "/tpatools configs setmaxwarpcount 2",
-                            maxwarpcountColor,
-                            true))
-                    .append(Component.literal(" "));
-            maxwarpcountColor = maxwarpcount == 3 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_3",
-                            "menu.tpatools.config.hover.setmaxwarpcount",
-                            "/tpatools configs setmaxwarpcount 3",
-                            maxwarpcountColor,
-                            true))
-                    .append(Component.literal(" "));
-            maxwarpcountColor = maxwarpcount == 4 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_4",
-                            "menu.tpatools.config.hover.setmaxwarpcount",
-                            "/tpatools configs setmaxwarpcount 4",
-                            maxwarpcountColor,
-                            true))
-                    .append(Component.literal(" "));
-            maxwarpcountColor = maxwarpcount == 5 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_5",
-                            "menu.tpatools.config.hover.setmaxwarpcount",
-                            "/tpatools configs setmaxwarpcount 5",
-                            maxwarpcountColor,
-                            true))
-                    .append(Component.literal(" "));
-            menu.append(createI18nButton("menu.tpatools.config.button.setmaxwarpcount_custom",
-                            "menu.tpatools.config.hover.setmaxwarpcount",
-                            "/tpatools configs setmaxwarpcount ",
-                            ChatFormatting.AQUA,
-                            false))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.teleportneedtime", "- Teleport Need Time (teleportneedtime)\n")
-                    .withStyle(ChatFormatting.WHITE));
-            boolean teleportNeedTime = ModConfigs.isTeleportNeedTime();
-            ChatFormatting teleportNeedTimeColor = teleportNeedTime ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton(teleportNeedTime ? "menu.tpatools.config.button.teleportneedtime_true" : "menu.tpatools.config.button.teleportneedtime_false",
-                    "menu.tpatools.config.hover.teleportneedtime",
-                    "/tpatools configs teleportneedtime " + (!teleportNeedTime),
-                    teleportNeedTimeColor,
-                    true))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.teleportdelaytime", "- Teleport Delay Time (teleportdelaytime)\n")
-                    .withStyle(ChatFormatting.WHITE));
-            int teleportDelayTime = ModConfigs.getTeleportDelayTime();
-            ChatFormatting teleportDelayTimeColor = teleportDelayTime == 3 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.teleportdelaytime_3",
-                    "menu.tpatools.config.hover.teleportdelaytime",
-                    "/tpatools configs teleportdelaytime 3",
-                    teleportDelayTimeColor,
-                    true))
-                    .append(Component.literal(" "));
-            teleportDelayTimeColor = teleportDelayTime == 5 ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton("menu.tpatools.config.button.teleportdelaytime_5",
-                    "menu.tpatools.config.hover.teleportdelaytime",
-                    "/tpatools configs teleportdelaytime 5",
-                    teleportDelayTimeColor,
-                    true))
-                    .append(Component.literal(" "));
-            menu.append(createI18nButton("menu.tpatools.config.button.teleportdelaytime_custom",
-                    "menu.tpatools.config.hover.teleportdelaytime",
-                    "/tpatools configs teleportdelaytime ",
-                    ChatFormatting.AQUA,
-                    false))
-                    .append(Component.literal("\n"));
-
-            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.branch.debug", "- Debug Mode (debug)\n")
-                    .withStyle(ChatFormatting.WHITE));
-
-            boolean debugEnabled = ModConfigs.isDebugEnabled();
-            ChatFormatting debugColor = debugEnabled ? ChatFormatting.GREEN : ChatFormatting.GRAY;
-            menu.append(createI18nButton(debugEnabled ? "menu.tpatools.config.button.debugvalue.true" : "menu.tpatools.config.button.debugvalue.false",
-                    "menu.tpatools.config.hover.debugvalue",
-                    "/tpatools debug " + (!debugEnabled),
-                    debugColor,
-                    true));
-
-            menu.append(Component.literal("\n=============================\n")
+            menu.append(Component.literal("=============================\n")
                     .withStyle(ChatFormatting.GOLD));
+            menu.append(createI18nButton("menu.tpatools.config.button.backsettings",
+                            "menu.tpatools.config.hover.backsettings",
+                            "/tpatools", ChatFormatting.GRAY, true))
+                    .append(Component.literal("\n"));
 
             player.sendSystemMessage(menu);
         }
 
+        public static void showMenuStyleMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openMenuStyleMenu(player);
+                return;
+            }
+            MutableComponent menu = Component.literal("");
+            menu.append(Component.literal("====== TPATools - setting/menustyle ======\n")
+                            .withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.tips.menustyle",
+                            "Choose whether TPATools menus are displayed in chat or as chest GUIs.\n")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.default.menustyle",
+                            "- Default: chat (currently: %s)", ModConfigs.getMenuStyle())
+                            .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(" "))
+                    .append(createI18nButton("menu.tpatools.config.button.menustyle_chat",
+                            "menu.tpatools.config.hover.menustyle",
+                            "/tpatools configs menustyle chat",
+                            "chat".equals(ModConfigs.getMenuStyle()) ? ChatFormatting.GREEN : ChatFormatting.GRAY,
+                            true))
+                    .append(Component.literal(" "))
+                    .append(createI18nButton("menu.tpatools.config.button.menustyle_chest",
+                            "menu.tpatools.config.hover.menustyle",
+                            "/tpatools configs menustyle chest",
+                            "chest".equals(ModConfigs.getMenuStyle()) ? ChatFormatting.GREEN : ChatFormatting.GRAY,
+                            true))
+                    .append(Component.literal("\n=============================\n").withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(menu);
+        }
+
+        public static void showFakePlayerPermissionMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openFakePlayerPermissionMenu(player);
+                return;
+            }
+            MutableComponent menu = Component.literal("");
+            menu.append(Component.literal("====== TPATools - setting/fakeplayerpermission ======\n")
+                            .withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.tips.fakeplayerpermission",
+                            "Controls who may teleport Carpet fake players (via /tpa, /tpahere and /home invite).\n")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.default.fakeplayerpermission",
+                            "- Default: all (currently: %s)", ModConfigs.getFakePlayerPermission())
+                            .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("\n"));
+
+            String[] modes = {"all", "ops", "whitelist"};
+            for (String mode : modes) {
+                boolean current = mode.equals(ModConfigs.getFakePlayerPermission());
+                menu.append(createI18nButton("menu.tpatools.config.button.fakeplayerpermission_" + mode,
+                                "menu.tpatools.config.hover.fakeplayerpermission",
+                                "/tpatools configs fakeplayerpermission " + mode,
+                                current ? ChatFormatting.GREEN : ChatFormatting.GRAY,
+                                true))
+                        .append(Component.literal(" "));
+            }
+            menu.append(Component.literal("\n"))
+                    .append(createI18nButton("menu.tpatools.config.button.fakeplayerwhitelist_menu",
+                            "menu.tpatools.config.hover.fakeplayerwhitelist",
+                            "/tpatools configs fakeplayerwhitelist",
+                            ChatFormatting.AQUA,
+                            true))
+                    .append(Component.literal("\n=============================\n")
+                            .withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(menu);
+        }
+
+        public static void showFakePlayerWhitelistMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openFakePlayerWhitelistMenu(player, 0);
+                return;
+            }
+            List<ModConfigs.WhitelistEntry> entries = ModConfigs.getFakePlayerWhitelist();
+            MutableComponent menu = Component.literal("");
+            menu.append(Component.literal("====== TPATools - setting/fakeplayerwhitelist ======\n")
+                            .withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.tips.fakeplayerwhitelist",
+                            "Players in this whitelist can teleport Carpet fake players when fakeplayerpermission is whitelist.\n")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.default.fakeplayerwhitelist",
+                            "- Current whitelist entries: %s", entries.size())
+                            .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("\n"));
+
+            if (entries.isEmpty()) {
+                menu.append(ModUtils.translateWithFallback("menu.tpatools.config.whitelist.empty",
+                                "The fake player whitelist is empty.")
+                        .withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal("\n"));
+            } else {
+                for (ModConfigs.WhitelistEntry entry : entries) {
+                    String name = entry.name != null ? entry.name : String.valueOf(entry.uuid);
+                    menu.append(Component.literal("- " + name + " ").withStyle(ChatFormatting.WHITE))
+                            .append(createI18nButton("menu.tpatools.chest.button.whitelist_remove",
+                                    "menu.tpatools.chest.hover.whitelist_remove",
+                                    "/tpatools configs fakeplayerwhitelist remove " + name,
+                                    ChatFormatting.RED,
+                                    true))
+                            .append(Component.literal("\n"));
+                }
+            }
+
+            menu.append(ModUtils.translateWithFallback("menu.tpatools.config.whitelist.add_candidates",
+                            "- Add online players:")
+                    .withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(" "));
+            int candidates = 0;
+            for (ServerPlayer online : player.level().getServer().getPlayerList().getPlayers()) {
+                String name = online.getName().getString();
+                boolean inList = false;
+                for (ModConfigs.WhitelistEntry entry : entries) {
+                    if ((entry.name != null && entry.name.equalsIgnoreCase(name))
+                            || (entry.uuid != null && entry.uuid.equalsIgnoreCase(online.getUUID().toString()))) {
+                        inList = true;
+                        break;
+                    }
+                }
+                if (inList) {
+                    continue;
+                }
+                menu.append(createI18nButton("menu.tpatools.chest.button.whitelist_add_player",
+                                "menu.tpatools.chest.hover.whitelist_add",
+                                "/tpatools configs fakeplayerwhitelist add " + name,
+                                ChatFormatting.GREEN,
+                                true,
+                                name))
+                        .append(Component.literal(" "));
+                candidates++;
+            }
+            if (candidates == 0) {
+                menu.append(ModUtils.translateWithFallback("menu.tpatools.config.whitelist.no_candidates",
+                                "No online players available to add.")
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            menu.append(Component.literal("\n=============================\n")
+                    .withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(menu);
+        }
+
+        public static void showEnableCommandsMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openEnableCommandsMenu(player);
+                return;
+            }
+            MutableComponent menu = Component.literal("");
+            menu.append(Component.literal("====== TPATools - setting/enable ======\n")
+                            .withStyle(ChatFormatting.GOLD))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.tips.enable",
+                            "Click a command to toggle it on or off. The setting is saved in config.json. Shortcut commands follow their group.\n")
+                            .withStyle(ChatFormatting.WHITE))
+                    .append(ModUtils.translateWithFallback("menu.tpatools.config.default.enable",
+                            "- Default: all enabled (currently: tpa:%s home:%s grave:%s back:%s warp:%s rtp:%s)",
+                            onOff(ModConfigs.isCommandEnabled("tpa")),
+                            onOff(ModConfigs.isCommandEnabled("home")),
+                            onOff(ModConfigs.isCommandEnabled("grave")),
+                            onOff(ModConfigs.isCommandEnabled("back")),
+                            onOff(ModConfigs.isCommandEnabled("warp")),
+                            onOff(ModConfigs.isCommandEnabled("rtp")))
+                            .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("\n"));
+
+            for (String command : ModConfigs.TOGGLEABLE_COMMANDS) {
+                boolean enabled = ModConfigs.isCommandEnabled(command);
+                menu.append(createI18nButton("menu.tpatools.config.button.enable_cmd",
+                                "menu.tpatools.config.hover.enable_cmd",
+                                "/tpatools configs enable " + command + " " + (!enabled),
+                                enabled ? ChatFormatting.GREEN : ChatFormatting.RED,
+                                true,
+                                command, onOff(enabled)))
+                        .append(Component.literal(" "));
+            }
+            menu.append(Component.literal("\n=============================\n")
+                    .withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(menu);
+        }
+
         public static void showSetLanguageMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openSetLanguageMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1079,14 +1099,14 @@ public class ModChatMenus {
                     .append(Component.literal(" "))
                     .append(createI18nButton("menu.tpatools.config.button.setlanguage_4",
                             "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage pt_br",
-                            "pt_br".equals(ModConfigs.getDefaultLanguage()) ? ChatFormatting.GREEN : ChatFormatting.GRAY,
+                            "/tpatools configs setlanguage es_es",
+                            "es_es".equals(ModConfigs.getDefaultLanguage()) ? ChatFormatting.GREEN : ChatFormatting.GRAY,
                             true))
                     .append(Component.literal(" "))
                     .append(createI18nButton("menu.tpatools.config.button.setlanguage_5",
                             "menu.tpatools.config.hover.setlanguage",
-                            "/tpatools configs setlanguage es_es",
-                            "es_es".equals(ModConfigs.getDefaultLanguage()) ? ChatFormatting.GREEN : ChatFormatting.GRAY,
+                            "/tpatools configs setlanguage pt_br",
+                            "pt_br".equals(ModConfigs.getDefaultLanguage()) ? ChatFormatting.GREEN : ChatFormatting.GRAY,
                             true))
                     .append(Component.literal(" "))
                     .append(createI18nButton("menu.tpatools.config.button.setlanguage_6",
@@ -1103,6 +1123,10 @@ public class ModChatMenus {
         }
 
         public static void showSetMaxHomeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openSetMaxHomeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1147,6 +1171,10 @@ public class ModChatMenus {
         }
 
         public static void showNeedOpMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openNeedOpMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1207,6 +1235,10 @@ public class ModChatMenus {
         }
 
         public static void showTPAWaitTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openTPAWaitTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1245,6 +1277,10 @@ public class ModChatMenus {
         }
 
         public static void showTPACDTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openTPACDTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1289,6 +1325,10 @@ public class ModChatMenus {
         }
 
         public static void showDebugMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openDebugMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1324,6 +1364,10 @@ public class ModChatMenus {
         }
 
         public static void showAllowTeleportRideEntityMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openAllowTeleportRideEntityMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
             menu.append(Component.literal("====== TPATools - setting/allowteleportrideentity ======\n")
                     .withStyle(ChatFormatting.GOLD));
@@ -1349,6 +1393,10 @@ public class ModChatMenus {
         }
 
         public static void showSafeTeleportMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openSafeTeleportMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
             menu.append(Component.literal("====== TPATools - setting/safeteleport ======\n")
                     .withStyle(ChatFormatting.GOLD));
@@ -1373,6 +1421,10 @@ public class ModChatMenus {
         }
 
         public static void showAboutMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openAboutMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
             menu.append(Component.literal("====== TPATools - about ======\n")
                             .withStyle(ChatFormatting.GOLD))
@@ -1404,6 +1456,10 @@ public class ModChatMenus {
         }
 
         public static void showHomeInviteCDTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openHomeInviteCDTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1449,6 +1505,10 @@ public class ModChatMenus {
         }
 
         public static void showHomeInviteOverTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openHomeInviteOverTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1494,6 +1554,10 @@ public class ModChatMenus {
         }
 
         public static void showRTPScopeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openRTPScopeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1545,6 +1609,10 @@ public class ModChatMenus {
         }
 
         public static void showRTPCooldownTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openRTPCooldownTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1590,6 +1658,10 @@ public class ModChatMenus {
         }
 
         public static void showMaxWarpCountMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openMaxWarpCountMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             // 标题
@@ -1647,6 +1719,10 @@ public class ModChatMenus {
         }
 
         public static void showTeleportNeedTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openTeleportNeedTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             boolean teleportNeedTime = ModConfigs.isTeleportNeedTime();
@@ -1670,6 +1746,10 @@ public class ModChatMenus {
         }
 
         public static void showTeleportDelayTimeMenu(ServerPlayer player) {
+            if (ModConfigs.isChestMenuStyle()) {
+                ChestMenus.openTeleportDelayTimeMenu(player);
+                return;
+            }
             MutableComponent menu = Component.literal("");
 
             int teleportDelayTime = ModConfigs.getTeleportDelayTime();
@@ -1709,6 +1789,10 @@ public class ModChatMenus {
     }
 
     public static void showWarpMenu(ServerPlayer player) {
+        if (ModConfigs.isChestMenuStyle()) {
+            ChestMenus.openWarpMenu(player);
+            return;
+        }
         MutableComponent menu = Component.literal("");
         // 标题
         menu.append(Component.literal("====== TPATools - warp ======\n")
@@ -1742,7 +1826,10 @@ public class ModChatMenus {
     }
 
     public static void showWarpList(ServerPlayer player, int page) {
-        
+        if (ModConfigs.isChestMenuStyle()) {
+            ChestMenus.openWarpList(player, page);
+            return;
+        }
         if (WarpHandler.warpPoints.isEmpty()) {
             player.sendSystemMessage(ModUtils.translateWithFallback(
                     "command.tpatools.warp.no_warps", "No warp points available."));
@@ -1783,7 +1870,7 @@ public class ModChatMenus {
             MutableComponent buttons = Component.literal("  ");
             buttons.append(createI18nButton("menu.tpatools.warp.button.teleport",
                             "menu.tpatools.warp.hover.teleport",
-                            "/warp tp " + warpName,
+                            "/warp tp " + ModUtils.quoteCommandArgument(warpName),
                             ChatFormatting.GREEN,
                             true))
                     .append(Component.literal(" "));
@@ -1791,7 +1878,7 @@ public class ModChatMenus {
             if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions())) { // OP权限
                 buttons.append(createI18nButton("menu.tpatools.warp.button.remove",
                                 "menu.tpatools.warp.hover.remove",
-                                "/warp remove " + warpName,
+                                "/warp remove " + ModUtils.quoteCommandArgument(warpName),
                                 ChatFormatting.RED,
                                 true))
                         .append(Component.literal(" "));
@@ -1827,30 +1914,204 @@ public class ModChatMenus {
         player.sendSystemMessage(menu);
     }
 
+    public static void showTPAPlayerMenu(ServerPlayer player, int page) {
+        if (ModConfigs.isChestMenuStyle()) {
+            ChestMenus.openTPAPlayerMenu(player, page);
+            return;
+        }
+        showTPAPlayerMenuChat(player, page);
+    }
+
+    public static void showTPAPlayerMenuChat(ServerPlayer player, int page) {
+        MinecraftServer server = player.level().getServer();
+        List<ServerPlayer> targets = new ArrayList<>();
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (!online.getUUID().equals(player.getUUID())) {
+                targets.add(online);
+            }
+        }
+        targets.sort(Comparator.comparing(p -> p.getName().getString(), String.CASE_INSENSITIVE_ORDER));
+
+        MutableComponent menu = Component.literal("");
+        menu.append(Component.literal("====== TPATools - tpa ======\n")
+                        .withStyle(ChatFormatting.GOLD))
+                .append(ModUtils.translateWithFallback("menu.tpatools.tpa.players_title",
+                        "        - Online Players -\n")
+                        .withStyle(ChatFormatting.WHITE))
+                .append(ModUtils.translateWithFallback("menu.tpatools.tpa.player_tip",
+                        "Click a player to send a teleport request.\n")
+                        .withStyle(ChatFormatting.GRAY));
+
+        if (targets.isEmpty()) {
+            menu.append(ModUtils.translateWithFallback("menu.tpatools.tpa.no_players",
+                            "No other players online.")
+                    .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("\n"));
+        } else {
+            for (int i = 0; i < targets.size(); i++) {
+                ServerPlayer target = targets.get(i);
+                String name = target.getName().getString();
+                menu.append(Component.literal("- ").withStyle(ChatFormatting.WHITE))
+                        .append(Component.literal(name).withStyle(ChatFormatting.AQUA))
+                        .append(Component.literal(" "))
+                        .append(createButton(
+                                ModUtils.translateWithFallback("menu.tpatools.tpa.button.tpa", "[TPA]"),
+                                ModUtils.translateWithFallback("menu.tpatools.tpa.hover.button_tpa",
+                                        "Request to teleport to %s", name),
+                                "/tpa " + name,
+                                ChatFormatting.GREEN,
+                                true))
+                        .append(Component.literal(" "))
+                        .append(createButton(
+                                ModUtils.translateWithFallback("menu.tpatools.tpa.button.tpahere", "[TPAHere]"),
+                                ModUtils.translateWithFallback("menu.tpatools.tpa.hover.button_tpahere",
+                                        "Ask %s to teleport to you", name),
+                                "/tpahere " + name,
+                                ChatFormatting.LIGHT_PURPLE,
+                                true))
+                        .append(Component.literal("\n"));
+            }
+        }
+
+        menu.append(Component.literal(" "))
+                .append(createI18nButton("menu.tpatools.tpa.button.requests",
+                        "menu.tpatools.tpa.hover.requests",
+                        "/tpar",
+                        ChatFormatting.GOLD,
+                        true))
+                .append(Component.literal("\n"));
+
+        menu.append(Component.literal("=============================\n")
+                .withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(menu);
+    }
+
+    public static void showTPAMenu(ServerPlayer player) {
+        showTPAMenu(player, 0);
+    }
+
+    public static void showTPAMenu(ServerPlayer player, int page) {
+        if (ModConfigs.isChestMenuStyle()) {
+            ChestMenus.openTPAMenu(player, page);
+            return;
+        }
+        showTPAMenuChat(player, page);
+    }
+
+    public static void showTPAMenuChat(ServerPlayer player) {
+        showTPAMenuChat(player, 0);
+    }
+
+    public static void showTPAMenuChat(ServerPlayer player, int page) {
+        MutableComponent menu = Component.literal("");
+        boolean receiving = TPAHandler.isTPAReceivingEnabled(player);
+        menu.append(Component.literal("====== TPATools - tpa ======\n")
+                        .withStyle(ChatFormatting.GOLD))
+                .append(ModUtils.translateWithFallback("menu.tpatools.tpa.tip",
+                        "Manage your TPA requests and receiving status.\n")
+                        .withStyle(ChatFormatting.WHITE))
+                .append(ModUtils.translateWithFallback("menu.tpatools.tpa.status",
+                        "- Receiving TPA requests: %s",
+                        ModUtils.translateWithFallback(
+                                receiving ? "menu.tpatools.config.value.enabled" : "menu.tpatools.config.value.disabled",
+                                receiving ? "Enabled" : "Disabled"))
+                        .withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("\n"));
+
+        menu.append(createI18nButton("menu.tpatools.tpa.button.toggle",
+                        "menu.tpatools.tpa.hover.toggle",
+                        "/tpatoggle",
+                        receiving ? ChatFormatting.GREEN : ChatFormatting.RED,
+                        true))
+                .append(Component.literal("\n"));
+
+        List<TPAHandler.TPARequest> pending = TPAHandler.requests.get(player.getUUID());
+        List<TPAHandler.TPARequest> list = pending == null ? new ArrayList<>() : new ArrayList<>(pending);
+        int pageSize = 8;
+        int totalPages = Math.max(1, (list.size() + pageSize - 1) / pageSize);
+        int current = Math.max(0, Math.min(page, totalPages - 1));
+        if (list.isEmpty()) {
+            menu.append(ModUtils.translateWithFallback("menu.tpatools.tpa.no_pending",
+                            "No pending TPA requests.")
+                    .withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("\n"));
+        } else {
+            menu.append(ModUtils.translateWithFallback("menu.tpatools.tpa.pending",
+                            "- Pending requests (%s):", list.size())
+                    .withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal("\n"));
+            int start = current * pageSize;
+            int end = Math.min(start + pageSize, list.size());
+            for (int i = start; i < end; i++) {
+                TPAHandler.TPARequest request = list.get(i);
+                String senderName = request.sender.getName().getString();
+                menu.append(ModUtils.translateWithFallback(
+                                request.isTPHere ? "menu.tpatools.tpa.request_tpahere" : "menu.tpatools.tpa.request_tpa",
+                                request.isTPHere ? "%s wants you to teleport to them" : "%s wants to teleport to you",
+                                senderName)
+                        .withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(" "))
+                        .append(ModUtils.translateWithFallback("command.tpatools.tpa.accept", "Accept")
+                                .withStyle(style -> style.withColor(ChatFormatting.GREEN)
+                                        .withClickEvent(new ClickEvent.RunCommand("/tpaccept " + senderName))
+                                        .withHoverEvent(new HoverEvent.ShowText(ModUtils.translateWithFallback(
+                                                "menu.tpatools.tpa.hover.accept", "Accept this request")))))
+                        .append(Component.literal(" "))
+                        .append(ModUtils.translateWithFallback("command.tpatools.tpa.deny", "Deny")
+                                .withStyle(style -> style.withColor(ChatFormatting.RED)
+                                        .withClickEvent(new ClickEvent.RunCommand("/tpadeny " + senderName))
+                                        .withHoverEvent(new HoverEvent.ShowText(ModUtils.translateWithFallback(
+                                                "menu.tpatools.tpa.hover.deny", "Deny this request")))))
+                        .append(Component.literal("\n"));
+            }
+            if (totalPages > 1) {
+                MutableComponent pagination = Component.literal(" ");
+                pagination.append(createI18nButton("menu.tpatools.home.button.previouspage",
+                                "menu.tpatools.home.hover.previouspage",
+                                "/tpar page " + Math.max(0, current - 1),
+                                ChatFormatting.GRAY,
+                                true))
+                        .append(Component.literal(" - " + (current + 1) + "/" + totalPages + " - "))
+                        .append(createI18nButton("menu.tpatools.home.button.nextpage",
+                                "menu.tpatools.home.hover.nextpage",
+                                "/tpar page " + Math.min(totalPages - 1, current + 1),
+                                ChatFormatting.GRAY,
+                                true));
+                menu.append(pagination).append(Component.literal("\n"));
+            }
+        }
+        menu.append(Component.literal("=============================\n")
+                .withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(menu);
+    }
+
     public static MutableComponent createButton(String text, String hoverText, String command, ChatFormatting color, boolean isClickable) {
-        MutableComponent button = Component.literal(text)
-                .withStyle(style -> {
-                    style = style.withColor(color);
-                    if (isClickable) {
-                        style = style.withClickEvent(new ClickEvent.RunCommand(command));
-                    } else {
-                        style = style.withClickEvent(new ClickEvent.SuggestCommand(command));
-                    }
-                    style = style.withHoverEvent(new HoverEvent.ShowText(Component.literal(hoverText)));
-                    return style;
-                });
-        return button;
+        return createButton(Component.literal(text), Component.literal(hoverText), command, color, isClickable);
+    }
+
+    /** 用组件文本创建按钮：保留可翻译组件，客户端按自己的语言渲染 */
+    public static MutableComponent createButton(Component text, Component hoverText, String command, ChatFormatting color, boolean isClickable) {
+        return text.copy().withStyle(style -> {
+            style = style.withColor(color);
+            if (isClickable) {
+                style = style.withClickEvent(new ClickEvent.RunCommand(command));
+            } else {
+                style = style.withClickEvent(new ClickEvent.SuggestCommand(command));
+            }
+            style = style.withHoverEvent(new HoverEvent.ShowText(hoverText));
+            return style;
+        });
     }
 
     public static MutableComponent createI18nButton(String translationKey, String hoverTranslationKey, String command, ChatFormatting color, boolean isClickable, Object... args) {
         MutableComponent textComponent = ModUtils.translateWithFallback(translationKey, translationKey, args);
-        String hoverText = ModUtils.translateWithFallback(hoverTranslationKey, hoverTranslationKey, args).getString();
-        return createButton(textComponent.getString(), hoverText, command, color, isClickable);
+        MutableComponent hoverComponent = ModUtils.translateWithFallback(hoverTranslationKey, hoverTranslationKey, args);
+        return createButton(textComponent, hoverComponent, command, color, isClickable);
     }
     public static MutableComponent createI18nButtonWithHoverArgs(String translationKey, String hoverTranslationKey, String command, ChatFormatting color, boolean isClickable, Object[] args, Object[] hoverArgs) {
         MutableComponent textComponent = ModUtils.translateWithFallback(translationKey, translationKey, args);
-        String hoverText = ModUtils.translateWithFallback(hoverTranslationKey, hoverTranslationKey, hoverArgs).getString();
-        return createButton(textComponent.getString(), hoverText, command, color, isClickable);
+        MutableComponent hoverComponent = ModUtils.translateWithFallback(hoverTranslationKey, hoverTranslationKey, hoverArgs);
+        return createButton(textComponent, hoverComponent, command, color, isClickable);
     }
 
 }

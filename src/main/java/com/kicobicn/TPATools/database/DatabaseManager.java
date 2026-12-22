@@ -92,7 +92,8 @@ public class DatabaseManager {
                 """
                 CREATE TABLE IF NOT EXISTS toggle_states (
                     player_uuid VARCHAR(36) PRIMARY KEY,
-                    enabled BOOLEAN NOT NULL
+                    enabled BOOLEAN NOT NULL,
+                    player_name VARCHAR(50)
                 )
                 """,
                 // 锁定玩家表
@@ -100,6 +101,8 @@ public class DatabaseManager {
                 CREATE TABLE IF NOT EXISTS locked_players (
                     player_uuid VARCHAR(36) NOT NULL,
                     locked_uuid VARCHAR(36) NOT NULL,
+                    player_name VARCHAR(50),
+                    locked_name VARCHAR(50),
                     PRIMARY KEY (player_uuid, locked_uuid)
                 )
                 """,
@@ -114,6 +117,7 @@ public class DatabaseManager {
                     z DOUBLE NOT NULL,
                     x_rot FLOAT NOT NULL,
                     y_rot FLOAT NOT NULL,
+                    owner_name VARCHAR(50),
                     PRIMARY KEY (player_uuid, home_name)
                 )
                 """,
@@ -123,6 +127,7 @@ public class DatabaseManager {
                     player_uuid VARCHAR(36) NOT NULL,
                     home_name VARCHAR(50) NOT NULL,
                     shared_with VARCHAR(36) NOT NULL,
+                    shared_name VARCHAR(50),
                     PRIMARY KEY (player_uuid, home_name, shared_with),
                     FOREIGN KEY (player_uuid, home_name) REFERENCES player_homes(player_uuid, home_name)
                 )
@@ -141,6 +146,7 @@ public class DatabaseManager {
                 """
                 CREATE TABLE IF NOT EXISTS player_graves (
                     player_uuid VARCHAR(36) PRIMARY KEY,
+                    player_name VARCHAR(50),
                     dimension VARCHAR(100) NOT NULL,
                     x DOUBLE NOT NULL,
                     y DOUBLE NOT NULL,
@@ -158,13 +164,16 @@ public class DatabaseManager {
                     y DOUBLE NOT NULL,
                     z DOUBLE NOT NULL,
                     x_rot FLOAT NOT NULL,
-                    y_rot FLOAT NOT NULL
+                    y_rot FLOAT NOT NULL,
+                    creator_uuid VARCHAR(36),
+                    creator_name VARCHAR(50)
                 )
                 """,
                 // /back 返回点表
                 """
                 CREATE TABLE IF NOT EXISTS player_back (
                     player_uuid VARCHAR(36) PRIMARY KEY,
+                    player_name VARCHAR(50),
                     dimension VARCHAR(100) NOT NULL,
                     x DOUBLE NOT NULL,
                     y DOUBLE NOT NULL,
@@ -177,7 +186,8 @@ public class DatabaseManager {
                 """
                 CREATE TABLE IF NOT EXISTS rtp_cooldowns (
                     player_uuid VARCHAR(36) PRIMARY KEY,
-                    last_used BIGINT NOT NULL
+                    last_used BIGINT NOT NULL,
+                    player_name VARCHAR(50)
                 )
                 """
         };
@@ -185,6 +195,26 @@ public class DatabaseManager {
         try (Statement stmt = connection.createStatement()) {
             for (String sql : ddl) {
                 stmt.execute(sql);
+            }
+        }
+        // 旧数据库升级：尝试补充玩家名列（已存在时 MySQL 会报重复列，忽略即可）
+        String[] alterColumns = {
+                "ALTER TABLE toggle_states ADD COLUMN player_name VARCHAR(50)",
+                "ALTER TABLE locked_players ADD COLUMN player_name VARCHAR(50)",
+                "ALTER TABLE locked_players ADD COLUMN locked_name VARCHAR(50)",
+                "ALTER TABLE player_homes ADD COLUMN owner_name VARCHAR(50)",
+                "ALTER TABLE home_shares ADD COLUMN shared_name VARCHAR(50)",
+                "ALTER TABLE player_graves ADD COLUMN player_name VARCHAR(50)",
+                "ALTER TABLE warp_points ADD COLUMN creator_uuid VARCHAR(36)",
+                "ALTER TABLE warp_points ADD COLUMN creator_name VARCHAR(50)",
+                "ALTER TABLE player_back ADD COLUMN player_name VARCHAR(50)",
+                "ALTER TABLE rtp_cooldowns ADD COLUMN player_name VARCHAR(50)"
+        };
+        for (String sql : alterColumns) {
+            try (Statement stmt = connection.createStatement()) {
+                stmt.execute(sql);
+            } catch (SQLException ignored) {
+                // 列已存在或旧数据库不支持重复添加
             }
         }
     }

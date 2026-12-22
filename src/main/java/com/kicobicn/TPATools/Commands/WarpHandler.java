@@ -41,13 +41,16 @@ public class WarpHandler {
     public static final Map<String, WarpPoint> warpPoints = new HashMap<>();
     private static final Logger LOGGER = LogManager.getLogger("TPAtools");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final String JSON_FILE = "tpatool_warps.json";
+    private static final String JSON_FILE = "tpatools_warps.json";
     
     public static class WarpPoint {
         public final String name;
         public final Identifier dimension;
         public final double x, y, z;
         public final float yRot, xRot;
+        /** 地标创建者（UUID + 名字快照）。 */
+        public UUID creatorUUID;
+        public String creatorName;
         
         public WarpPoint(String name, Identifier dimension, double x, double y, double z, float yRot, float xRot) {
             this.name = name;
@@ -60,6 +63,14 @@ public class WarpHandler {
         }
     }
     
+    private static void fillCreatorNames() {
+        for (WarpPoint warp : warpPoints.values()) {
+            if (warp.creatorUUID != null) {
+                warp.creatorName = ModUtils.resolvePlayerName(warp.creatorUUID, warp.creatorName);
+            }
+        }
+    }
+
     // 加载 warp 点
     public static void loadWarpPoints() {
         warpPoints.clear();
@@ -71,10 +82,20 @@ public class WarpHandler {
                 while (rs.next()) {
                     String name = rs.getString("name");
                     Identifier dimension = ModUtils.parseIdentifier(rs.getString("dimension"));
-                    warpPoints.put(name, new WarpPoint(name, dimension,
+                    WarpPoint warp = new WarpPoint(name, dimension,
                             rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("z"),
-                            rs.getFloat("y_rot"), rs.getFloat("x_rot")));
+                            rs.getFloat("y_rot"), rs.getFloat("x_rot"));
+                    String creatorUuid = rs.getString("creator_uuid");
+                    if (creatorUuid != null) {
+                        try {
+                            warp.creatorUUID = UUID.fromString(creatorUuid);
+                        } catch (IllegalArgumentException ignored) {
+                        }
+                    }
+                    warp.creatorName = rs.getString("creator_name");
+                    warpPoints.put(name, warp);
                 }
+                fillCreatorNames();
                 ModConfigs.DebugLog.info("Loaded warp points from MySQL");
                 return;
             } catch (SQLException e) {
@@ -83,7 +104,7 @@ public class WarpHandler {
             }
         }
 
-        Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+        Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
         if (!Files.exists(path)) {
             return;
         }
@@ -93,6 +114,7 @@ public class WarpHandler {
                     jsonContent, new TypeToken<Map<String, WarpPoint>>() {}.getType());
             if (loadedWarps != null) {
                 warpPoints.putAll(loadedWarps);
+                fillCreatorNames();
                 ModConfigs.DebugLog.info("Loaded warp points from {}", path);
             }
         } catch (IOException | RuntimeException e) {
@@ -109,7 +131,7 @@ public class WarpHandler {
                     clear.executeUpdate();
                 }
                 try (PreparedStatement stmt = conn.prepareStatement(
-                        "INSERT INTO warp_points (name, dimension, x, y, z, x_rot, y_rot) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                        "INSERT INTO warp_points (name, dimension, x, y, z, x_rot, y_rot, creator_uuid, creator_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                     for (Map.Entry<String, WarpPoint> entry : warpPoints.entrySet()) {
                         WarpPoint warp = entry.getValue();
                         stmt.setString(1, warp.name);
@@ -119,6 +141,8 @@ public class WarpHandler {
                         stmt.setDouble(5, warp.z);
                         stmt.setFloat(6, warp.xRot);
                         stmt.setFloat(7, warp.yRot);
+                        stmt.setString(8, warp.creatorUUID != null ? warp.creatorUUID.toString() : null);
+                        stmt.setString(9, warp.creatorName);
                         stmt.addBatch();
                     }
                     stmt.executeBatch();
@@ -132,7 +156,8 @@ public class WarpHandler {
         }
 
         try {
-            Path path = ModConfigs.getConfigDir().resolve(JSON_FILE);
+            fillCreatorNames();
+            Path path = ModConfigs.getSaveDataDir().resolve(JSON_FILE);
             Files.writeString(path, GSON.toJson(warpPoints));
             ModConfigs.DebugLog.info("Saved warp points to {}", path);
         } catch (IOException e) {
@@ -163,11 +188,11 @@ public class WarpHandler {
                         })
                         .then(Commands.literal("set")
                                 .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .executes(context -> {
                                             try {
                                                 ServerPlayer player = context.getSource().getPlayerOrException();
-                                                String name = StringArgument.getString(context, "name");
+                                                String name = cleanWarpName(StringArgument.getString(context, "name"));
                                                 return setWarp(player, name);
                                             } catch (CommandSyntaxException e) {
                                                 ModConfigs.DebugLog.error("Failed to parse /warp set: {}", e.getMessage());
@@ -180,12 +205,12 @@ public class WarpHandler {
                                             }
                                         })))
                         .then(Commands.literal("tp")
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .suggests(WARP_SUGGESTIONS)
                                         .executes(context -> {
                                             try {
                                                 ServerPlayer player = context.getSource().getPlayerOrException();
-                                                String name = StringArgument.getString(context, "name");
+                                                String name = cleanWarpName(StringArgument.getString(context, "name"));
                                                 if (!validateWarpExists(player, name)) {
                                                     return 0;
                                                 }
@@ -218,12 +243,12 @@ public class WarpHandler {
                                                 }))))
                         .then(Commands.literal("remove")
                                 .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-                                .then(Commands.argument("name", StringArgument.string())
+                                .then(Commands.argument("name", StringArgument.greedyString())
                                         .suggests(WARP_SUGGESTIONS)
                                         .executes(context -> {
                                             try {
                                                 ServerPlayer player = context.getSource().getPlayerOrException();
-                                                String name = StringArgument.getString(context, "name");
+                                                String name = cleanWarpName(StringArgument.getString(context, "name"));
                                                 return removeWarp(player, name);
                                             } catch (CommandSyntaxException e) {
                                                 ModConfigs.DebugLog.error("Failed to parse /warp remove: {}", e.getMessage());
@@ -236,9 +261,94 @@ public class WarpHandler {
                                             }
                                         })))
         );
+
+        // 快捷代指：/warps 无参打开列表，/warps <地标名> 等同于 /warp tp <地标名>（支持中文/空格）
+        dispatcher.register(
+                Commands.literal("warps")
+                        .requires(ModConfigs.permissionPredicate("warp"))
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            ModChatMenus.showWarpList(player, 0);
+                            return 1;
+                        })
+                        .then(Commands.argument("name", StringArgument.greedyString())
+                                .suggests(WARP_SUGGESTIONS)
+                                .executes(context -> {
+                                    try {
+                                        ServerPlayer player = context.getSource().getPlayerOrException();
+                                        String name = cleanWarpName(StringArgument.getString(context, "name"));
+                                        if (!validateWarpExists(player, name)) {
+                                            return 0;
+                                        }
+                                        TeleportDelayManager.requestTeleport(player, () -> teleportToWarp(player, name));
+                                        return 1;
+                                    } catch (Exception e) {
+                                        ModConfigs.DebugLog.error("Unexpected error in /warps: ", e);
+                                        context.getSource().sendFailure(ModUtils.translateWithFallback(
+                                                "command.tpatools.error", "An unexpected error occurred while executing the command."));
+                                        return 0;
+                                    }
+                                }))
+        );
+        dispatcher.register(
+                Commands.literal("setwarp")
+                        .requires(ModConfigs.permissionPredicate("warp"))
+                        .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("name", StringArgument.greedyString())
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    return setWarp(player, cleanWarpName(StringArgument.getString(context, "name")));
+                                }))
+        );
+        dispatcher.register(
+                Commands.literal("delwarp")
+                        .requires(ModConfigs.permissionPredicate("warp"))
+                        .requires(ModConfigs.levelPredicate(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .then(Commands.argument("name", StringArgument.greedyString())
+                                .suggests(WARP_SUGGESTIONS)
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    return removeWarp(player, cleanWarpName(StringArgument.getString(context, "name")));
+                                }))
+        );
     }
     
+    private static String cleanWarpName(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        if (s.length() >= 2 && s.startsWith("\"") && s.endsWith("\"")) {
+            s = s.substring(1, s.length() - 1).replace("\\\"", "\"").replace("\\\\", "\\");
+        }
+        return s;
+    }
+
+    private static boolean isValidWarpName(String name) {
+        if (name == null || name.isBlank() || name.length() > 50) {
+            return false;
+        }
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 0x20 || c == '"' || c == '\\') {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static int setWarp(ServerPlayer player, String name) {
+        if (name == null || name.isBlank()) {
+            player.sendSystemMessage(ModUtils.translateWithFallback(
+                    "command.tpatools.warp.empty_name", "Warp name cannot be empty!"));
+            return 0;
+        }
+        if (!isValidWarpName(name)) {
+            player.sendSystemMessage(ModUtils.translateWithFallback(
+                    "command.tpatools.warp.invalid_name",
+                    "Warp name is invalid! Avoid quotes, backslashes and control characters, and keep it within 50 characters."));
+            return 0;
+        }
         if (warpPoints.size() >= ModConfigs.getMaxWarpCount()) {
             player.sendSystemMessage(
                     ModUtils.translateWithFallback(
@@ -257,6 +367,8 @@ public class WarpHandler {
         WarpPoint warp = new WarpPoint(name, player.level().dimension().identifier(),
                 player.getX(), player.getY(), player.getZ(), 
                 player.getYRot(), player.getXRot());
+        warp.creatorUUID = player.getUUID();
+        warp.creatorName = player.getName().getString();
         warpPoints.put(name, warp);
         saveWarpPoints();
         

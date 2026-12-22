@@ -17,6 +17,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
@@ -42,6 +43,7 @@ public class ModUtils {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             loadTranslations(ModConfigs.getDefaultLanguage());
             HomeHandler.loadHomes();
+            ModConfigs.loadFakePlayerWhitelist();
             GraveHandler.loadGraves();
             TPAHandler.loadToggleStates();
             TPAHandler.loadLockedPlayers();
@@ -53,6 +55,7 @@ public class ModUtils {
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             HomeHandler.saveHomes();
+            ModConfigs.saveFakePlayerWhitelist();
             GraveHandler.saveGraves();
             TPAHandler.saveToggleStates();
             TPAHandler.saveLockedPlayers();
@@ -75,26 +78,102 @@ public class ModUtils {
 
     }
 
+    /**
+     * 翻译并生成组件。
+     *
+     * <p>客户端语言适配：
+     * <ul>
+     *   <li>客户端装了这个模组：返回 {@code Component.translatableWithFallback}，
+     *       由客户端按自己的游戏语言（assets/tpatools/lang/*.json）渲染；</li>
+     *   <li>客户端没装模组：客户端没有对应的语言资源，会使用我们提供的 fallback 文本，
+     *       也就是服务端默认语言（默认简体中文）渲染结果。</li>
+     * </ul>
+     * 注意原版 TranslatableContents 只支持 {@code %s} / {@code %1$s} / {@code %%}，
+     * 所以语言文件里的 {@code %d} 已统一改为 {@code %s}，fallback 文本里的字面百分号需要转义成 {@code %%}。</p>
+     */
     public static MutableComponent translateWithFallback(String key, String fallback, Object... args) {
         String translated = translations.getOrDefault(key, fallback);
-        Object[] stringArgs = new Object[args.length];
+        Object[] serverArgs = new Object[args.length];
         for (int i = 0; i < args.length; i++) {
             if (args[i] instanceof Component component) {
-                stringArgs[i] = component.getString();
+                serverArgs[i] = component.getString();
             } else {
-                stringArgs[i] = args[i];
+                serverArgs[i] = args[i];
             }
         }
         String text;
         try {
-            text = String.format(translated, stringArgs);
+            text = String.format(translated, serverArgs);
         } catch (RuntimeException e) {
             // 占位符与实参不匹配（例如译文含 %s 但调用方没传参）时退化为纯文本，
             // 避免在服务器 tick 内抛 MissingFormatArgumentException 打断主循环。
             LOGGER.warn("Bad format for translation key {}: {}", key, translated);
             text = translated;
         }
-        return Component.literal(text);
+
+        String escapedFallback = text.replace("%", "%%");
+        // 原版 TranslatableContents 只允许 String / Component / Number / Boolean 作为参数，null 或其它类型在序列化时会报错
+        Object[] clientArgs = new Object[args.length];
+        for (int i = 0; i < args.length; i++) {
+            Object arg = args[i];
+            if (arg == null) {
+                clientArgs[i] = "";
+            } else if (arg instanceof Component || arg instanceof String || arg instanceof Number || arg instanceof Boolean) {
+                clientArgs[i] = arg;
+            } else {
+                clientArgs[i] = String.valueOf(arg);
+            }
+        }
+        return Component.translatableWithFallback(key, escapedFallback, clientArgs);
+    }
+
+    /**
+     * 检测 Carpet 模组的假人玩家。
+     * <p>不直接引用 Carpet 的类，避免在没有安装 Carpet 时加载失败；
+     * 通过模组 ID 与玩家实体类名判断（Carpet 假人类为 {@code carpet.patches.EntityPlayerMPFake}）。</p>
+     */
+    public static boolean isCarpetFakePlayer(ServerPlayer player) {
+        if (player == null || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("carpet")) {
+            return false;
+        }
+        String className = player.getClass().getName();
+        return className.equals("carpet.patches.EntityPlayerMPFake")
+                || className.endsWith(".EntityPlayerMPFake");
+    }
+
+    /**
+     * 解析玩家名：优先在线玩家，其次服务器名字缓存，最后使用存储的名字/兜底值。
+     */
+    public static String resolvePlayerName(UUID uuid, String fallback) {
+        if (uuid == null) {
+            return fallback == null || fallback.isEmpty() ? "Unknown" : fallback;
+        }
+        var server = ModConfigs.getServer();
+        if (server != null) {
+            try {
+                ServerPlayer online = server.getPlayerList().getPlayer(uuid);
+                if (online != null) {
+                    return online.getName().getString();
+                }
+                var cached = server.services().nameToIdCache().get(uuid);
+                if (cached.isPresent()) {
+                    return cached.get().name();
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+        if (fallback != null && !fallback.isEmpty()) {
+            return fallback;
+        }
+        return uuid.toString().substring(0, 8);
+    }
+
+    /** 将参数安全地拼接为命令中的带引号字符串（供菜单/按钮构造命令时使用）。 */
+    public static String quoteCommandArgument(String value) {
+        if (value == null) {
+            return "\"\"";
+        }
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
     // 加载翻译（通过 classpath 读取，不依赖服务器 ResourceManager）

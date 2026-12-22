@@ -79,7 +79,8 @@ public class TeleportDelayManager {
     }
 
     public static void requestTeleport(ServerPlayer player, Runnable teleportAction) {
-        if (!ModConfigs.isTeleportNeedTime() || player.isCreative()) {
+        if (!ModConfigs.isTeleportNeedTime() || player.isCreative() || ModUtils.isCarpetFakePlayer(player)) {
+            // Carpet 假人没有真实玩家输入，直接传送，不走延迟判定
             teleportAction.run();
             return;
         }

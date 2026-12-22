@@ -3,10 +3,13 @@ package com.kicobicn.TPATools.config;
 import com.kicobicn.TPATools.Commands.TPAHandler;
 import com.kicobicn.TPATools.chat.ModChatMenus;
 import com.kicobicn.TPATools.util.ModUtils;
+import com.kicobicn.TPATools.util.SuggestionHelper;
 import com.mojang.brigadier.CommandDispatcher;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.permission.v1.PermissionContext;
 import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.fabricmc.loader.api.FabricLoader;
@@ -21,6 +24,7 @@ import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.minecraft.server.permissions.PermissionProviderCheck;
+import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -30,12 +34,16 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.annotations.SerializedName;
 
 public class ModConfigs {
     private static final Logger LOGGER = LogManager.getLogger("TPAtools");
@@ -66,6 +74,31 @@ public class ModConfigs {
     private static boolean safeTeleport = true;
     private static boolean teleportNeedTime = false;
     private static int teleportDelayTime = 3;
+    private static String menuStyle = "chat";
+    private static String fakePlayerPermission = "all";
+
+    public static final String MENU_STYLE_CHAT = "chat";
+    public static final String MENU_STYLE_CHEST = "chest";
+    public static final String FAKE_PLAYER_ALL = "all";
+    public static final String FAKE_PLAYER_OPS = "ops";
+    public static final String FAKE_PLAYER_WHITELIST = "whitelist";
+    private static final String WHITELIST_FILE = "tpatools_whitelist.json";
+
+    /** 假人权限白名单条目（同时保存 UUID 与玩家名）。 */
+    public static class WhitelistEntry {
+        public String uuid;
+        public String name;
+
+        public WhitelistEntry() {
+        }
+
+        public WhitelistEntry(String uuid, String name) {
+            this.uuid = uuid;
+            this.name = name;
+        }
+    }
+
+    private static final List<WhitelistEntry> fakePlayerWhitelist = new ArrayList<>();
 
     // ==================== Getters ====================
     public static int getWaitSeconds() { return waitSeconds; }
@@ -91,6 +124,99 @@ public class ModConfigs {
     public static boolean isSafeTeleport() { return safeTeleport; }
     public static boolean isTeleportNeedTime() { return teleportNeedTime; }
     public static int getTeleportDelayTime() { return teleportDelayTime; }
+    public static String getMenuStyle() { return menuStyle; }
+    public static boolean isChestMenuStyle() { return MENU_STYLE_CHEST.equalsIgnoreCase(menuStyle); }
+    public static String normalizeMenuStyle(String v) { return MENU_STYLE_CHEST.equalsIgnoreCase(v) ? MENU_STYLE_CHEST : MENU_STYLE_CHAT; }
+
+    public static String getFakePlayerPermission() { return fakePlayerPermission; }
+    public static String normalizeFakePlayerPermission(String v) {
+        String s = v == null ? "" : v.trim().toLowerCase();
+        if (FAKE_PLAYER_OPS.equals(s) || FAKE_PLAYER_WHITELIST.equals(s)) {
+            return s;
+        }
+        return FAKE_PLAYER_ALL;
+    }
+
+    /** 当前配置下，该玩家是否可以对 Carpet 假人执行传送/邀请操作。 */
+    public static boolean isFakePlayerActionAllowed(ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        if (FAKE_PLAYER_OPS.equals(fakePlayerPermission)) {
+            return CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.permissions());
+        }
+        if (FAKE_PLAYER_WHITELIST.equals(fakePlayerPermission)) {
+            for (WhitelistEntry entry : fakePlayerWhitelist) {
+                if (entry.uuid != null && entry.uuid.equalsIgnoreCase(player.getUUID().toString())) {
+                    return true;
+                }
+                if (entry.name != null && entry.name.equalsIgnoreCase(player.getName().getString())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return true;
+    }
+
+    public static List<WhitelistEntry> getFakePlayerWhitelist() {
+        return new ArrayList<>(fakePlayerWhitelist);
+    }
+
+    public static boolean addFakePlayerWhitelist(UUID uuid, String name) {
+        for (WhitelistEntry entry : fakePlayerWhitelist) {
+            if ((uuid != null && uuid.toString().equalsIgnoreCase(entry.uuid))
+                    || (name != null && name.equalsIgnoreCase(entry.name))) {
+                entry.uuid = uuid != null ? uuid.toString() : entry.uuid;
+                entry.name = name != null ? name : entry.name;
+                saveFakePlayerWhitelist();
+                return false;
+            }
+        }
+        fakePlayerWhitelist.add(new WhitelistEntry(uuid != null ? uuid.toString() : null, name));
+        saveFakePlayerWhitelist();
+        return true;
+    }
+
+    public static boolean removeFakePlayerWhitelist(String nameOrUuid) {
+        if (nameOrUuid == null) {
+            return false;
+        }
+        boolean removed = fakePlayerWhitelist.removeIf(entry ->
+                (entry.uuid != null && entry.uuid.equalsIgnoreCase(nameOrUuid))
+                        || (entry.name != null && entry.name.equalsIgnoreCase(nameOrUuid)));
+        if (removed) {
+            saveFakePlayerWhitelist();
+        }
+        return removed;
+    }
+
+    public static void loadFakePlayerWhitelist() {
+        fakePlayerWhitelist.clear();
+        Path path = getSaveDataDir().resolve(WHITELIST_FILE);
+        if (!Files.exists(path)) {
+            return;
+        }
+        try {
+            String json = Files.readString(path);
+            WhitelistEntry[] loaded = CONFIG_GSON.fromJson(json, WhitelistEntry[].class);
+            if (loaded != null) {
+                fakePlayerWhitelist.addAll(Arrays.asList(loaded));
+                DebugLog.info("Loaded fake player whitelist from {}", path);
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Failed to load fake player whitelist: {}", e.getMessage());
+        }
+    }
+
+    public static void saveFakePlayerWhitelist() {
+        try {
+            Path path = getSaveDataDir().resolve(WHITELIST_FILE);
+            Files.writeString(path, CONFIG_GSON.toJson(fakePlayerWhitelist));
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Failed to save fake player whitelist: {}", e.getMessage());
+        }
+    }
 
     // ==================== Setters ====================
     public static void setWaitSeconds(int v) { waitSeconds = v; saveConfigValues(); }
@@ -107,6 +233,8 @@ public class ModConfigs {
     public static void setSafeTeleport(boolean v) { safeTeleport = v; saveConfigValues(); }
     public static void setTeleportNeedTime(boolean v) { teleportNeedTime = v; saveConfigValues(); }
     public static void setTeleportDelayTime(int v) { teleportDelayTime = v; saveConfigValues(); }
+    public static void setMenuStyle(String v) { menuStyle = normalizeMenuStyle(v); saveConfigValues(); }
+    public static void setFakePlayerPermission(String v) { fakePlayerPermission = normalizeFakePlayerPermission(v); saveConfigValues(); }
 
     // 服务器实例
     private static MinecraftServer server;
@@ -119,18 +247,161 @@ public class ModConfigs {
         return server;
     }
 
-    //配置路径检查
-    public static Path getConfigDir() {
+    /** 旧版 tpatool* 文件名 → 新 tpatools* 文件名。 */
+    private static final Map<String, String> LEGACY_FILE_NAMES = Map.of(
+            "tpatool.json", "tpatools.json",
+            "tpatool_homes.json", "tpatools_homes.json",
+            "tpatool_warps.json", "tpatools_warps.json",
+            "tpatool_graves.json", "tpatools_graves.json",
+            "tpatool_back.json", "tpatools_back.json",
+            "tpatool_rtp_cooldowns.json", "tpatools_rtp_cooldowns.json",
+            "tpatool_toggles.json", "tpatools_toggles.json",
+            "tpatool_locks.json", "tpatools_locks.json"
+    );
+
+    /** 把当前目录里的旧文件名迁移为新文件名（保留已有新文件，不做覆盖）。 */
+    private static void migrateLegacyFileNames(Path dir) {
+        for (Map.Entry<String, String> entry : LEGACY_FILE_NAMES.entrySet()) {
+            Path oldPath = dir.resolve(entry.getKey());
+            Path newPath = dir.resolve(entry.getValue());
+            if (!Files.exists(oldPath)) {
+                continue;
+            }
+            if (Files.exists(newPath)) {
+                LOGGER.warn("TPATools: 同时存在旧文件 {} 与新文件 {}，沿用新文件", oldPath, newPath);
+                continue;
+            }
+            try {
+                Files.move(oldPath, newPath);
+                LOGGER.info("TPATools: 已将 {} 重命名为 {}", oldPath, newPath);
+            } catch (IOException e) {
+                LOGGER.error("Failed to rename legacy file {}: {}", oldPath, e.getMessage());
+            }
+        }
+    }
+
+    /** 全局配置目录（专用服务器，以及服务器尚未启动时的兜底）。 */
+    public static Path getGlobalConfigDir() {
         Path configDir = FabricLoader.getInstance().getConfigDir().resolve("tpatools");
         try {
             if (!Files.exists(configDir)) {
                 Files.createDirectories(configDir);
                 DebugLog.info("Created config directory: {}", configDir.toString());
             }
+            migrateLegacyFileNames(configDir);
         } catch (IOException e) {
             DebugLog.error("Failed to create config directory: {}", e.getMessage());
         }
         return configDir;
+    }
+
+    /**
+     * 当前生效的配置目录。
+     * <p>单人 / 局域网（集成服务器）：{@code <游戏目录>/saves/<存档名>/configs/tpatools/}；</p>
+     * <p>专用服务器：{@code <config>/tpatools/}。</p>
+     */
+    public static Path getConfigDir() {
+        MinecraftServer server = getServer();
+        if (server != null && !server.isDedicatedServer()) {
+            try {
+                Path configDir = server.getWorldPath(LevelResource.ROOT).resolve("configs").resolve("tpatools");
+                if (!Files.exists(configDir)) {
+                    Files.createDirectories(configDir);
+                    DebugLog.info("Created per-save config directory: {}", configDir);
+                    migratePerSaveDir(server, configDir);
+                }
+                migrateLegacyFileNames(configDir);
+                return configDir;
+            } catch (IOException | RuntimeException e) {
+                LOGGER.error("Failed to create per-save config directory: {}", e.getMessage());
+            }
+        }
+        return getGlobalConfigDir();
+    }
+
+    /**
+     * 存档级数据目录：单人/局域网与配置同目录（{@code <存档>/configs/tpatools/}），
+     * 专用服务器沿用 {@code <config>/tpatools/}。
+     */
+    public static Path getSaveDataDir() {
+        return getConfigDir();
+    }
+
+    /**
+     * 首次为某个存档创建目录时做一次平滑迁移：
+     * 1) 把旧版单机目录 {@code <存档>/tpatools/} 里的文件搬到新目录（同一存档，不会串存档）；
+     * 2) 新存档还没有 config.json / tpatool.json 时，从旧版全局配置目录复制。
+     */
+    private static void migratePerSaveDir(MinecraftServer server, Path newDir) {
+        try {
+            Path oldWorldDir = server.getWorldPath(LevelResource.ROOT).resolve("tpatools");
+            if (Files.isDirectory(oldWorldDir)) {
+                try (var stream = Files.list(oldWorldDir)) {
+                    stream.filter(Files::isRegularFile).forEach(old -> {
+                        Path target = newDir.resolve(old.getFileName());
+                        if (!Files.exists(target)) {
+                            try {
+                                Files.copy(old, target);
+                            } catch (IOException e) {
+                                LOGGER.error("Failed to migrate {}: {}", old, e.getMessage());
+                            }
+                        }
+                    });
+                }
+                LOGGER.info("TPATools: 已将旧版单机数据从 {} 迁移到 {}", oldWorldDir, newDir);
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.error("Failed to migrate old per-save dir: {}", e.getMessage());
+        }
+
+        Path globalDir = getGlobalConfigDir();
+        copyGlobalIfMissing(globalDir, newDir, "config.json", "config.json");
+        copyGlobalIfMissing(globalDir, newDir, "tpatools.json", "tpatools.json");
+        copyGlobalIfMissing(globalDir, newDir, "tpatool.json", "tpatools.json");
+
+        logLegacyGlobalData(newDir);
+    }
+
+    private static void copyGlobalIfMissing(Path globalDir, Path newDir, String sourceName, String targetName) {
+        Path src = globalDir.resolve(sourceName);
+        Path dst = newDir.resolve(targetName);
+        if (Files.exists(src) && !Files.exists(dst)) {
+            try {
+                Files.copy(src, dst);
+                LOGGER.info("TPATools: 已从全局配置目录复制 {} 到 {}", sourceName, dst);
+            } catch (IOException e) {
+                LOGGER.error("Failed to copy {}: {}", sourceName, e.getMessage());
+            }
+        }
+    }
+
+    private static boolean legacyDataNoticeLogged = false;
+
+    /** 从更早的「全服一份」版本升级上来时提示旧数据位置。 */
+    private static void logLegacyGlobalData(Path saveDir) {
+        if (legacyDataNoticeLogged) {
+            return;
+        }
+        legacyDataNoticeLogged = true;
+        Path legacyDir = getGlobalConfigDir();
+        if (legacyDir.toAbsolutePath().normalize().equals(saveDir.toAbsolutePath().normalize())) {
+            return;
+        }
+        String[] files = {
+                "tpatools_homes.json", "tpatools_warps.json", "tpatools_graves.json",
+                "tpatools_back.json", "tpatools_rtp_cooldowns.json",
+                "tpatools_toggles.json", "tpatools_locks.json",
+                "tpatool_homes.json", "tpatool_warps.json", "tpatool_graves.json",
+                "tpatool_back.json", "tpatool_rtp_cooldowns.json",
+                "tpatool_toggles.json", "tpatool_locks.json"
+        };
+        for (String file : files) {
+            if (Files.exists(legacyDir.resolve(file))) {
+                LOGGER.info("TPATools: 检测到旧版全局数据目录 {}（已不再用于单人存档）。如需保留旧数据，请手动复制到 {}",
+                        legacyDir, saveDir);
+                return;
+            }
+        }
     }
 
     /**
@@ -169,6 +440,9 @@ public class ModConfigs {
     public static Predicate<CommandSourceStack> permissionPredicate(String command) {
         return (Predicate<CommandSourceStack>) (Predicate) PermissionPredicates.custom(
                 (PermissionContext context) -> {
+                    if (!isCommandEnabled(command)) {
+                        return false; // 命令已被 OP 关闭：所有人不可见/不可用
+                    }
                     if (!commandPermissions.getOrDefault(command, false)) {
                         return true; // 不需要 OP：所有人可见/可用
                     }
@@ -193,6 +467,27 @@ public class ModConfigs {
     // 命令权限状态
     public static final Map<String, Boolean> commandPermissions = new HashMap<>();
 
+    // 命令开关（true = 可用）；由 OP 在 /tpatools configs enable 里设置，持久化到 config.json
+    public static final Map<String, Boolean> commandEnabled = new HashMap<>();
+
+    /** 可以开关的命令（快捷指令跟随所属分组，如 /homes、/delhome 跟随 home） */
+    public static final List<String> TOGGLEABLE_COMMANDS = List.of("tpa", "home", "grave", "back", "rtp", "warp");
+
+    public static boolean isCommandEnabled(String command) {
+        return commandEnabled.getOrDefault(command, true);
+    }
+
+    public static void setCommandEnabled(String command, boolean enabled) {
+        commandEnabled.put(command, enabled);
+        saveConfigValues();
+    }
+
+    public static void initCommandEnabled() {
+        for (String command : TOGGLEABLE_COMMANDS) {
+            commandEnabled.putIfAbsent(command, true);
+        }
+    }
+
     // Tab补全提供器
     private static final SuggestionProvider<CommandSourceStack> COMMAND_SUGGESTIONS =
             SuggestLiteralString.suggestLiteral("tpa", "home", "grave", "back", "rtp", "warp");
@@ -212,6 +507,23 @@ public class ModConfigs {
     private static final SuggestionProvider<CommandSourceStack> MAX_WARP_COUNT_SUGGESTIONS =
             SuggestLiteralString.suggestLiteral("1", "2", "3", "4", "5");
 
+    private static final SuggestionProvider<CommandSourceStack> MENU_STYLE_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("chat", "chest");
+
+    private static final SuggestionProvider<CommandSourceStack> FAKE_PLAYER_PERMISSION_SUGGESTIONS =
+            SuggestLiteralString.suggestLiteral("all", "ops", "whitelist");
+
+    private static final SuggestionProvider<CommandSourceStack> WHITELIST_SUGGESTIONS =
+            SuggestionHelper.forPlayer((server, player, builder) -> {
+                String remaining = builder.getRemaining().toLowerCase();
+                for (WhitelistEntry entry : getFakePlayerWhitelist()) {
+                    if (entry.name != null && entry.name.toLowerCase().startsWith(remaining)) {
+                        builder.suggest(entry.name);
+                    }
+                }
+                return builder.buildFuture();
+            });
+
     // ==================== 配置持久化 ====================
     private static Path getConfigFile() {
         return getConfigDir().resolve("config.json");
@@ -219,6 +531,7 @@ public class ModConfigs {
 
     public static void loadConfigValues() {
         Path configFile = getConfigFile();
+        initCommandEnabled();
         if (!Files.exists(configFile)) {
             DebugLog.info("Config file not found, using defaults");
             return;
@@ -249,6 +562,13 @@ public class ModConfigs {
             if (data.defaultLanguage != null) defaultLanguage = data.defaultLanguage;
             if (data.teleportNeedTime != null) teleportNeedTime = data.teleportNeedTime;
             if (data.teleportDelaySeconds != null) teleportDelayTime = data.teleportDelaySeconds;
+            if (data.menuStyle != null) menuStyle = normalizeMenuStyle(data.menuStyle);
+            if (data.fakePlayerPermission != null) fakePlayerPermission = normalizeFakePlayerPermission(data.fakePlayerPermission);
+            if (data.commandEnabled != null) {
+                commandEnabled.clear();
+                commandEnabled.putAll(data.commandEnabled);
+            }
+            initCommandEnabled();
             DebugLog.info("Config loaded from {}", configFile);
         } catch (Exception e) {
             LOGGER.error("Failed to load config: {}", e.getMessage());
@@ -280,6 +600,9 @@ public class ModConfigs {
         data.defaultLanguage = defaultLanguage;
         data.teleportNeedTime = teleportNeedTime;
         data.teleportDelaySeconds = teleportDelayTime;
+        data.menuStyle = menuStyle;
+        data.fakePlayerPermission = fakePlayerPermission;
+        data.commandEnabled = new HashMap<>(commandEnabled);
 
         try (Writer writer = Files.newBufferedWriter(getConfigFile())) {
             CONFIG_GSON.toJson(data, writer);
@@ -312,6 +635,11 @@ public class ModConfigs {
         String defaultLanguage;
         Boolean teleportNeedTime;
         Integer teleportDelaySeconds;
+        @SerializedName("menustyle")
+        String menuStyle;
+        @SerializedName("fakeplayerpermission")
+        String fakePlayerPermission;
+        Map<String, Boolean> commandEnabled;
     }
 
     public static class DebugLog {
@@ -339,6 +667,26 @@ public class ModConfigs {
 
     }
 
+    private static void listFakePlayerWhitelist(CommandSourceStack source) {
+        List<WhitelistEntry> entries = getFakePlayerWhitelist();
+        if (entries.isEmpty()) {
+            source.sendSuccess(() -> ModUtils.translateWithFallback(
+                    "command.tpatools.config.fakeplayerwhitelist.list_empty",
+                    "The fake player whitelist is empty."), false);
+            return;
+        }
+        StringBuilder names = new StringBuilder();
+        for (WhitelistEntry entry : entries) {
+            if (!names.isEmpty()) {
+                names.append(", ");
+            }
+            names.append(entry.name != null ? entry.name : String.valueOf(entry.uuid));
+        }
+        source.sendSuccess(() -> ModUtils.translateWithFallback(
+                "command.tpatools.config.fakeplayerwhitelist.list_header",
+                "Fake player whitelist (%s): %s", entries.size(), names.toString()), false);
+    }
+
     //初始化命令权限
     public static void initCommandPermissions() {
         commandPermissions.putIfAbsent("tpa", false);
@@ -354,7 +702,7 @@ public class ModConfigs {
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext buildContext) {
         dispatcher.register(
                 Commands.literal("tpatools")
-                        .executes(context -> {  // 无参数时显示设置菜单
+                        .executes(context -> {  // 无参数时显示设置菜单（按 menustyle 决定聊天/箱子）
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             ModChatMenus.ConfigMenus.showSettingsMenu(player);
                             return 1;
@@ -439,6 +787,128 @@ public class ModConfigs {
                                                                     true
                                                             );
                                                             DebugLog.info("{} commands set to {} OP by {}", command, enable ? "require" : "not require", context.getSource().getDisplayName().getString());
+                                                            return 1;
+                                                        }))))
+                                .then(Commands.literal("menustyle")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            ModChatMenus.ConfigMenus.showMenuStyleMenu(player);
+                                            return 1;
+                                        })
+                                        .then(Commands.argument("style", StringArgument.string())
+                                                .suggests(MENU_STYLE_SUGGESTIONS)
+                                                .executes(context -> {
+                                                    String style = StringArgument.getString(context, "style").toLowerCase();
+                                                    if (!style.equals(MENU_STYLE_CHAT) && !style.equals(MENU_STYLE_CHEST)) {
+                                                        context.getSource().sendFailure(ModUtils.translateWithFallback(
+                                                                "command.tpatools.config.menustyle.invalid",
+                                                                "Invalid menu style. Use 'chat' or 'chest'."));
+                                                        return 0;
+                                                    }
+                                                    setMenuStyle(style);
+                                                    context.getSource().sendSuccess(() -> ModUtils.translateWithFallback(
+                                                            "command.tpatools.config.menustyle.success",
+                                                            "Menu style set to %s.", style), true);
+                                                    DebugLog.info("Menu style set to {} by {}", style,
+                                                            context.getSource().getDisplayName().getString());
+                                                    return 1;
+                                                })))
+                                .then(Commands.literal("fakeplayerpermission")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            ModChatMenus.ConfigMenus.showFakePlayerPermissionMenu(player);
+                                            return 1;
+                                        })
+                                        .then(Commands.argument("mode", StringArgument.string())
+                                                .suggests(FAKE_PLAYER_PERMISSION_SUGGESTIONS)
+                                                .executes(context -> {
+                                                    String mode = StringArgument.getString(context, "mode").toLowerCase();
+                                                    if (!mode.equals(FAKE_PLAYER_ALL) && !mode.equals(FAKE_PLAYER_OPS) && !mode.equals(FAKE_PLAYER_WHITELIST)) {
+                                                        context.getSource().sendFailure(ModUtils.translateWithFallback(
+                                                                "command.tpatools.config.fakeplayerpermission.invalid",
+                                                                "Invalid permission mode. Use all, ops or whitelist."));
+                                                        return 0;
+                                                    }
+                                                    setFakePlayerPermission(mode);
+                                                    context.getSource().sendSuccess(() -> ModUtils.translateWithFallback(
+                                                            "command.tpatools.config.fakeplayerpermission.success",
+                                                            "Fake player permission set to %s.", mode), true);
+                                                    return 1;
+                                                })))
+                                .then(Commands.literal("fakeplayerwhitelist")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            ModChatMenus.ConfigMenus.showFakePlayerWhitelistMenu(player);
+                                            return 1;
+                                        })
+                                        .then(Commands.literal("list")
+                                                .executes(context -> {
+                                                    listFakePlayerWhitelist(context.getSource());
+                                                    return 1;
+                                                }))
+                                        .then(Commands.literal("add")
+                                                .then(Commands.argument("player", EntityArgument.player())
+                                                        .executes(context -> {
+                                                            ServerPlayer target = EntityArgument.getPlayer(context, "player");
+                                                            boolean added = addFakePlayerWhitelist(target.getUUID(), target.getName().getString());
+                                                            context.getSource().sendSuccess(() -> ModUtils.translateWithFallback(
+                                                                    added ? "command.tpatools.config.fakeplayerwhitelist.added"
+                                                                            : "command.tpatools.config.fakeplayerwhitelist.already",
+                                                                    added ? "Added %s to the fake player whitelist."
+                                                                            : "%s is already in the fake player whitelist.",
+                                                                    target.getName().getString()), true);
+                                                            return 1;
+                                                        })))
+                                        .then(Commands.literal("remove")
+                                                .then(Commands.argument("player", StringArgument.string())
+                                                        .suggests(WHITELIST_SUGGESTIONS)
+                                                        .executes(context -> {
+                                                            String name = StringArgument.getString(context, "player").trim();
+                                                            boolean removed = removeFakePlayerWhitelist(name);
+                                                            if (removed) {
+                                                                context.getSource().sendSuccess(() -> ModUtils.translateWithFallback(
+                                                                        "command.tpatools.config.fakeplayerwhitelist.removed",
+                                                                        "Removed %s from the fake player whitelist.", name), true);
+                                                                return 1;
+                                                            }
+                                                            context.getSource().sendFailure(ModUtils.translateWithFallback(
+                                                                    "command.tpatools.config.fakeplayerwhitelist.not_found",
+                                                                    "%s is not in the fake player whitelist.", name));
+                                                            return 0;
+                                                        }))))
+                                .then(Commands.literal("enable")
+                                        .executes(context -> {
+                                            ServerPlayer player = context.getSource().getPlayerOrException();
+                                            ModChatMenus.ConfigMenus.showEnableCommandsMenu(player);
+                                            return 1;
+                                        })
+                                        .then(Commands.argument("command", StringArgument.string())
+                                                .suggests(COMMAND_SUGGESTIONS)
+                                                .then(Commands.argument("enable", StringArgument.string())
+                                                        .suggests(BOOLEAN_SUGGESTIONS)
+                                                        .executes(context -> {
+                                                            String command = StringArgument.getString(context, "command");
+                                                            String enableStr = StringArgument.getString(context, "enable");
+                                                            boolean enable = enableStr.equalsIgnoreCase("true");
+                                                            if (!TOGGLEABLE_COMMANDS.contains(command)) {
+                                                                context.getSource().sendFailure(
+                                                                        ModUtils.translateWithFallback(
+                                                                                "command.tpatools.enable.invalid_command",
+                                                                                "Invalid command. Use 'tpa', 'home', 'grave', 'back', 'warp', or 'rtp'."
+                                                                        )
+                                                                );
+                                                                return 0;
+                                                            }
+                                                            setCommandEnabled(command, enable);
+                                                            context.getSource().sendSuccess(
+                                                                    () -> ModUtils.translateWithFallback(
+                                                                            enable ? "command.tpatools.enable.success_enabled" : "command.tpatools.enable.success_disabled",
+                                                                            enable ? "%s commands are now enabled." : "%s commands are now disabled.",
+                                                                            command
+                                                                    ),
+                                                                    true
+                                                            );
+                                                            DebugLog.info("{} commands set to {} by {}", command, enable ? "enabled" : "disabled", context.getSource().getDisplayName().getString());
                                                             return 1;
                                                         }))))
                                 .then(Commands.literal("tpacdtime")
